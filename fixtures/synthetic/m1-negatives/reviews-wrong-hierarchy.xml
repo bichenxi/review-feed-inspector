@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed>
+  <version>2.5</version>
+  <reviews>
+    <review>
+      <review_id>R-BAD-HIER</review_id>
+      <products>
+        <product>
+          <offer_id>MUG-001</offer_id>
+        </product>
+      </products>
+    </review>
+  </reviews>
+</feed>

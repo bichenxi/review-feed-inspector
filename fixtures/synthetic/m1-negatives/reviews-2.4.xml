@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed>
+  <version>2.4</version>
+  <reviews>
+    <review>
+      <review_id>R-24-001</review_id>
+      <products>
+        <product>
+          <product_ids>
+            <offer_ids>
+              <offer_id>MUG-001</offer_id>
+            </offer_ids>
+          </product_ids>
+        </product>
+      </products>
+    </review>
+  </reviews>
+</feed>

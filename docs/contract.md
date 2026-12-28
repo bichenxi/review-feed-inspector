@@ -8,7 +8,10 @@
 - 每份最多 20,000,000 字节，商品最多 10,000 条，review-product 关联最多 20,000 条。按字节预拒绝，解析中及早停止。禁止截断后给全量结论。UTF-8 严格解码，可含 BOM，拒绝声明冲突、二进制和非 UTF-8。空文件或零有效记录无比例。
 - 以根、命名空间及列识别文件，不能只看后缀。RSS 2.0 读取 rss/channel/item 下 URI 为 http://base.google.com/ns/1.0 的字段，前缀可变。商品 CSV/TSV 精确识别表头 id（必需）、gtin、brand、mpn、item_group_id、link、sku（显式才用）。其他列忽略，重复目标列拒绝。支持引号、转义双引号、逗号、换行和 CRLF。CSV 只作为工具输入。
 - [Google Product Reviews XML](https://developers.google.com/product-review-feeds/schema/) 2.5 读取 feed/version，按 feed/reviews/review/products/product 顺序，读取 product_ids 下各容器的全部值及同级 product_url。2.4 单独只读且醒目标旧。未知版本、错误层级、错放文件、缺必需字段或重复商品 id/review_id 均报告 INPUT_ERROR。重复商品主键与多个关联合法复用商品应区分。reviewer 和 content 可检查存在性，立即丢弃值。
-- 当前浏览器仅预检。M1 起严格检查结构并在解析器中禁用 DTD、外部实体、实体扩展和网络，保留标准 XML 转义。控制嵌套深度和巨大节点，禁止把 XML 作为 HTML 渲染。预检扫描不能代替解析器配置。仅 CI 对合成样例做官方 XSD 验证，前端未实现时标注 “Structural checks only. Full XSD validation is not included.”。
+- 当前 M1 解析引擎已接入，禁止把 XML 作为 HTML 渲染。仅 CI 对合成样例做官方 XSD 验证，前端继续标注 “Structural checks only. Full XSD validation is not included.”。
+- 依赖与安全策略（精确锁版本）：
+  - XML 解析：`saxes@6.0.0`（许可证 `ISC`，解包体积 `163,774` 字节，唯一运行时依赖 `xmlchars@^2.2.0`，内置 TS 类型）。使用 `new SaxesParser({ xmlns: true, position: true, fragment: false })`。共享读取函数 `readAndDecodeUtf8` 先于解析检查文件大小（`<= 20,000,000` 字节）、UTF-8 严格解码、空文件、NUL 字节与 `<!DOCTYPE`/`<!ENTITY`（`UNSAFE_XML`），并剥离单个前导 UTF-8 BOM；解析器内再监听 `doctype` 立即中止（`UNSAFE_XML`），监听 `xmldecl` 拒绝非 UTF-8 声明（`ENCODING`），监听 `error` 并调用 `parser.close()` 报告带行列号的 `INVALID_XML`。`saxes` 不加载外部实体、不展开自定义实体（仅保留 XML 标准预定义与数字字符转义）。流式强制限制嵌套深度 `MAX_XML_DEPTH = 32`（`NESTING_LIMIT_EXCEEDED`）、单节点文本长度 `MAX_NODE_CHARS = 100,000`（`NODE_SIZE_LIMIT_EXCEEDED`）、商品上限 `10,000`（`PRODUCT_LIMIT_EXCEEDED`）与关联上限 `20,000`（`RELATION_LIMIT_EXCEEDED`），触发即中止。
+  - CSV/TSV 解析：`papaparse@5.7.2`（许可证 `MIT`，解包体积 `555,700` 字节，0 运行时依赖）+ `@types/papaparse@5.5.3`（开发依赖）。仅基于首个非空物理表头行检测 `\t` 或 `,` 分隔符；配置 `header: false, dynamicTyping: false, skipEmptyLines: false, worker: false`，使用 `step(results, parser)` 流式解析并基于游标统计精确 1-based 物理行号（跨空行与嵌入换行不偏移）；遇到引号错误（`INVALID_CSV`）、列数不匹配（`ROW_COLUMN_MISMATCH`）或超过 `10,000` 数据行（`PRODUCT_LIMIT_EXCEEDED`）立即 `parser.abort()`。
 - 文件级失败和重复主键阻止完整结果，仅给固定错误码、位置与建议。可定位且有唯一关联键的行级错误归 INPUT_ERROR。不可定位的错误单独列出，不能捏造关联。缺少匹配证据与缺少必需结构字段分开处理。
 
 ## 单位与证据

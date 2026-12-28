@@ -24,3 +24,15 @@
 ## 证据提交
 
 每次验收保留测试命令、环境、输出摘要、失败和未执行项。将合成失败输入及实际导出放到 fixtures/synthetic/ 下的独立用例目录，明确输入和输出用途。真实文件、报告及其 trace 禁止提交。生产记录包含日期、准确 host、部署提交和复核结果。性能目标在实测前不能写进营销文案。
+
+### M1 阶段证据（输入解析、规范化与索引）
+
+M1 完成后，下列 QA 项的 M1 部分已有单元测试覆盖（`npm test` 4 个文件、70 项通过；待 M2 匹配/报告与 M3 Worker/UI 完成后整项勾选 `[x]`）：
+
+- **QA-01**（M1 解析部分）：`tests/unit/parse-product.test.ts` 与 `tests/unit/parse-review.test.ts` 验证 `fixtures/synthetic/products.xml`、`products.csv`、`products.tsv` 与 `reviews.xml` 投影为 2 个商品、3 条评论、3 个关联（含 1 星 `R-002`）、1 个 Offer 引用，且零 reviewer/content 泄漏。M2 匹配部分待实现。
+- **QA-02**（M1 解析等价部分）：`tests/unit/parse-product.test.ts` 与 `tests/unit/preflight.test.ts` 验证 RSS/CSV/TSV 投影完全一致，以及 UTF-8 BOM、CRLF、嵌入逗号/换行、双引号转义、`001`、超过 `2^53` 的整数 ID（`9007199254740993`）、原始空格保留与多列忽略。M2 匹配等价待复核。
+- **QA-03**（M1 空格与大小写索引部分）：`tests/unit/normalize-index.test.ts` 验证 `foldSpaces`、`byOfferId`（精确原串）、`byOfferIdFolded`（空格折叠）、`byOfferIdLower`（仅小写折叠）。M2 匹配判定待实现。
+- **QA-05**（M1 GTIN 校验与索引部分）：`tests/unit/normalize-index.test.ts` 验证 8/12/13/14 位 GTIN Mod-10 校验、`036000291452` 与 `00036000291452` 等价键、坏校验位 `036000291453`（`INVALID_GTIN_CHECK_DIGIT`）、非 ASCII/非法长度（`INVALID_GTIN_FORMAT`）及多值 `byGTIN` 保留重复项。M2 冲突/候选判定待实现。
+- **QA-09**（M1 格式/版本/层级负例）：`tests/unit/parse-product.test.ts`、`tests/unit/parse-review.test.ts` 与 `fixtures/synthetic/m1-negatives/` 验证 2.4 只读警告（`LEGACY_2_4_READ_ONLY`）、未知版本（`UNSUPPORTED_VERSION`）、坏 XML（`INVALID_XML` 带行列号）、错误层级（`reviews-wrong-hierarchy.xml`）、错放槽位（`WRONG_FILE_SLOT`）与非 RSS/非 XML 格式（`UNSUPPORTED_FORMAT`）。M2/M3 阻断流程待接通。
+- **QA-10**（M1 重复键与空记录）：`tests/unit/parse-product.test.ts`、`tests/unit/parse-review.test.ts` 验证重复 `id`（`DUPLICATE_PRODUCT_ID`）、重复 `review_id`（`DUPLICATE_REVIEW_ID`）、缺失必需字段（`MISSING_REQUIRED_FIELD`）、重复 CSV 目标列（`DUPLICATE_COLUMN`）、行列数不匹配（`ROW_COLUMN_MISMATCH`）与空记录（`ZERO_RECORDS`）。M2 零分母与范围阻断待实现。
+- **QA-11**（M1 单次解码与资源/安全上限）：`tests/unit/preflight.test.ts`、`tests/unit/parse-product.test.ts`、`tests/unit/parse-review.test.ts` 验证 `readAndDecodeUtf8` 单次读取、20 MB 上限、10,000 商品上限（`PRODUCT_LIMIT_EXCEEDED`）、20,000 关联上限（`RELATION_LIMIT_EXCEEDED`）、32 层 XML 深度上限（`NESTING_LIMIT_EXCEEDED`）、100,000 字符节点上限（`NODE_SIZE_LIMIT_EXCEEDED`）、ISO-8859-1 声明冲突（`ENCODING`）及内联 `DOCTYPE`/`ENTITY` 拒绝（`UNSAFE_XML`）。M3 Worker 取消/迟到消息/重选同文件待升级。

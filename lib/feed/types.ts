@@ -11,6 +11,60 @@ export const statuses = [
 
 export type Status = (typeof statuses)[number];
 
+export type FeedSlot = "product" | "reviews";
+export type ProductFormat = "rss_xml" | "csv" | "tsv";
+export type ReviewFormat = "reviews_xml_2_5" | "reviews_xml_2_4";
+
+export interface ErrorLocation {
+  line?: number;
+  column?: number;
+  row?: number;
+  field?: string;
+  reviewId?: string;
+  productIndex?: number;
+}
+
+export type FeedErrorCode =
+  | "EMPTY"
+  | "TOO_LARGE"
+  | "ENCODING"
+  | "UNSAFE_XML"
+  | "READ_FAILED"
+  | "INVALID_XML"
+  | "INVALID_CSV"
+  | "WRONG_FILE_SLOT"
+  | "UNSUPPORTED_FORMAT"
+  | "UNSUPPORTED_VERSION"
+  | "LEGACY_2_4_READ_ONLY"
+  | "MISSING_REQUIRED_FIELD"
+  | "DUPLICATE_COLUMN"
+  | "ROW_COLUMN_MISMATCH"
+  | "DUPLICATE_PRODUCT_ID"
+  | "DUPLICATE_REVIEW_ID"
+  | "PRODUCT_LIMIT_EXCEEDED"
+  | "RELATION_LIMIT_EXCEEDED"
+  | "NESTING_LIMIT_EXCEEDED"
+  | "NODE_SIZE_LIMIT_EXCEEDED"
+  | "ZERO_RECORDS"
+  | "SCOPE_NOT_CONFIRMED"
+  | "SCOPE_MISMATCH";
+
+export interface FeedIssue {
+  code: FeedErrorCode;
+  message: string;
+  severity: "error" | "warning";
+  location?: ErrorLocation;
+  nextStep: string;
+}
+
+export interface ScopeConfirmation {
+  sameMerchant: boolean;
+  sameMarket: boolean;
+  sameLanguage: boolean;
+  feedLabel?: string;
+  mixedScopeReported?: boolean;
+}
+
 export interface Product {
   offerId: string;
   gtins: readonly string[];
@@ -41,6 +95,8 @@ export interface ReviewProductRelation extends RelationKey {
   productUrl?: string;
 }
 
+export type RelationSnapshot = Omit<ReviewProductRelation, "reviewId" | "productIndex">;
+
 export interface Evidence {
   sourceField: "offerId" | "gtin" | "brand" | "mpn" | "sku" | "itemGroupId" | "url";
   raw: string;
@@ -55,6 +111,7 @@ export interface Finding extends RelationKey {
   reasonCodes: readonly string[];
   candidateOfferIds: readonly string[];
   evidence: readonly Evidence[];
+  relationSnapshot?: RelationSnapshot;
 }
 
 export interface AuditSummary {
@@ -65,4 +122,35 @@ export interface AuditSummary {
   byStatus: Record<Status, number>;
   directOfferIds: readonly string[];
   uncoveredOfferIds: readonly string[];
+}
+
+export interface UncoveredProductEntry {
+  offerId: string;
+  hasCandidates: boolean;
+  candidateStatuses: readonly Status[];
+}
+
+export interface AuditResult {
+  summary: AuditSummary;
+  findings: readonly Finding[];
+  candidateProducts: Record<string, Product>;
+  uncoveredProducts: readonly UncoveredProductEntry[];
+  issues: readonly FeedIssue[];
+}
+
+export interface ParseProductResult {
+  format: ProductFormat | null;
+  products: Product[];
+  previewOfferIds: readonly string[];
+  missingFieldCounts: { id: number };
+  duplicateIdCount: number;
+  issues: FeedIssue[];
+}
+
+export interface ParseReviewResult {
+  format: ReviewFormat | null;
+  readOnlyWarning: boolean;
+  reviews: Review[];
+  rowErrors: FeedIssue[];
+  issues: FeedIssue[];
 }

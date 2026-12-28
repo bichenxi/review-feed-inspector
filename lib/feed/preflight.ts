@@ -12,12 +12,17 @@ export const errors = {
   READ_FAILED: "Could not read this file. Choose it again.",
 } as const;
 
+export type PreflightErrorCode = keyof typeof errors;
+
 export type PreflightResult =
-  | { ok: false; code: keyof typeof errors }
+  | { ok: false; code: PreflightErrorCode }
   | { ok: true };
 
-// This gate does not determine feed type or validate XML structure.
-export async function preflight(file: Blob): Promise<PreflightResult> {
+export type ReadUtf8Result =
+  | { ok: true; text: string }
+  | { ok: false; code: PreflightErrorCode };
+
+export async function readAndDecodeUtf8(file: Blob): Promise<ReadUtf8Result> {
   if (file.size > limits.fileBytes) return { ok: false, code: "TOO_LARGE" };
   let bytes: ArrayBuffer;
   try {
@@ -34,5 +39,13 @@ export async function preflight(file: Blob): Promise<PreflightResult> {
   if (text.includes("\0")) return { ok: false, code: "ENCODING" };
   if (!text.trim()) return { ok: false, code: "EMPTY" };
   if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(text)) return { ok: false, code: "UNSAFE_XML" };
-  return { ok: true };
+  const cleanText = text.startsWith("\uFEFF") ? text.slice(1) : text;
+  if (!cleanText.trim()) return { ok: false, code: "EMPTY" };
+  return { ok: true, text: cleanText };
+}
+
+// This gate does not determine feed type or validate XML structure.
+export async function preflight(file: Blob): Promise<PreflightResult> {
+  const decoded = await readAndDecodeUtf8(file);
+  return decoded.ok ? { ok: true } : decoded;
 }
