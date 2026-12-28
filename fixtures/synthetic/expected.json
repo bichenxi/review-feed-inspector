@@ -1,0 +1,11 @@
+{
+  "products": 2,
+  "reviews": 3,
+  "relations": 3,
+  "offerReferences": 1,
+  "findings": [
+    { "reviewId": "R-001", "productIndex": 0, "status": "EXACT_OFFER_ID", "candidateOfferIds": ["MUG-001"] },
+    { "reviewId": "R-002", "productIndex": 0, "status": "AMBIGUOUS", "candidateOfferIds": ["MUG-001", "MUG-002"] },
+    { "reviewId": "R-003", "productIndex": 0, "status": "BRAND_MPN_CANDIDATE", "candidateOfferIds": ["MUG-002"] }
+  ]
+}

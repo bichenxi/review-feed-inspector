@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+  <channel>
+    <title>Fieldworks test catalog</title>
+    <link>https://example.org/</link>
+    <description>Two sizes of a synthetic trail mug</description>
+    <item>
+      <g:id>MUG-001</g:id>
+      <g:title>Trail mug, small</g:title>
+      <g:brand>Fieldworks</g:brand>
+      <g:mpn>TM-S</g:mpn>
+      <g:item_group_id>100</g:item_group_id>
+      <g:link>https://example.org/mug?variant=001</g:link>
+    </item>
+    <item>
+      <g:id>MUG-002</g:id>
+      <g:title>Trail mug, large</g:title>
+      <g:brand>Fieldworks</g:brand>
+      <g:mpn>TM-L</g:mpn>
+      <g:item_group_id>100</g:item_group_id>
+      <g:link>https://example.org/mug?variant=002</g:link>
+    </item>
+  </channel>
+</rss>

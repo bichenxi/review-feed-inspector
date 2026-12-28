@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed>
+  <version>2.5</version>
+  <publisher><name>Fieldworks test catalog</name></publisher>
+  <reviews>
+    <review>
+      <review_id>R-001</review_id>
+      <reviewer><name>Fixture reviewer one</name></reviewer>
+      <review_timestamp>2026-01-01T00:00:00Z</review_timestamp>
+      <content>Synthetic comment A.</content>
+      <review_url type="singleton">https://example.org/reviews/1</review_url>
+      <ratings><overall min="1" max="5">5</overall></ratings>
+      <products><product>
+        <product_ids><offer_ids><offer_id>MUG-001</offer_id></offer_ids></product_ids>
+        <product_url>https://example.org/mug?variant=001</product_url>
+      </product></products>
+    </review>
+    <review>
+      <review_id>R-002</review_id>
+      <reviewer><name>Fixture reviewer two</name></reviewer>
+      <review_timestamp>2026-01-02T00:00:00Z</review_timestamp>
+      <content>Synthetic comment B.</content>
+      <review_url type="singleton">https://example.org/reviews/2</review_url>
+      <ratings><overall min="1" max="5">1</overall></ratings>
+      <products><product>
+        <product_ids><item_group_ids><item_group_id>100</item_group_id></item_group_ids></product_ids>
+        <product_url>https://example.org/mug</product_url>
+      </product></products>
+    </review>
+    <review>
+      <review_id>R-003</review_id>
+      <reviewer><name>Fixture reviewer three</name></reviewer>
+      <review_timestamp>2026-01-03T00:00:00Z</review_timestamp>
+      <content>Synthetic comment C.</content>
+      <review_url type="singleton">https://example.org/reviews/3</review_url>
+      <ratings><overall min="1" max="5">4</overall></ratings>
+      <products><product>
+        <product_ids>
+          <mpns><mpn>TM-L</mpn></mpns>
+          <brands><brand>Fieldworks</brand></brands>
+        </product_ids>
+        <product_url>https://example.org/large-mug</product_url>
+      </product></products>
+    </review>
+  </reviews>
+</feed>

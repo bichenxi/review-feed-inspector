@@ -1,0 +1,21 @@
+node_modules/
+.next/
+out/
+.cache/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+playwright-report/
+test-results/
+.env*
+.wrangler/
+.dev.vars*
+.DS_Store
+*.log
+# Never add real feeds or reports. Only tracked synthetic test files belong here.
+*.csv
+*.tsv
+*.xml
+!fixtures/synthetic/**/*.xml
+!fixtures/synthetic/**/*.csv
+!fixtures/synthetic/**/*.tsv
