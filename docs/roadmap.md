@@ -29,11 +29,11 @@
 
 ### M3 · 完整主流程，约 1.75h，QA-11 至 QA-14
 
-- [ ] 将预检升级为分阶段 Worker。发送 prepare(files, mode) 后只回传安全预览和计数。确认同一商户和市场后才允许 run，返回分页 findings、汇总。download 生成全量 Blob。取消、更换和重置都终止旧任务，忽略迟到消息。错误只返回固定代码及位置。
-- [ ] 沿用双卡入口，提示如何从 Feed app 获取文件、市场/语言/feed label 一致性确认、可选标签、识别类型和版本、缺失/重复计数、少量非敏感 ID 预览和修复指引。只有两侧有效且确认后才启用 Run comparison。示例走同一路径，切换时两侧一起清空。
-- [ ] app/page.tsx 副标题换成 “Compare two files locally to find mismatched Offer IDs, GTINs and variants.”。components/results/ 分组呈现直接、唯一候选、歧义与冲突、未匹配、输入错误，说明各分母和覆盖。按状态、问题、字段方法和商品 ID 搜索。每行 review_id、关联序号、证据、候选、原因、下一步。一次默认展开一处，对照两侧原始字段和变体。
-- [ ] 完成 Copy summary、用户主动 Download CSV、Back to files、Reset all、取消和重试。状态有文字与颜色、进度和读屏提示，键盘焦点可恢复。窄屏上下卡，只有明细表可横滑。
-- [ ] 退出条件为两个视口从真实选文件到下载再读 CSV 全流程通过，示例路径结果一致，失败/重试无残留。
+- [x] 将预检升级为分阶段 Worker。发送 prepare(files, mode) 后只回传安全预览和计数。确认同一商户和市场后才允许 run，返回分页 findings、汇总。download 生成全量 Blob。取消、更换和重置都终止旧任务，忽略迟到消息。错误只返回固定代码及位置。
+- [x] 沿用双卡入口，提示如何从 Feed app 获取文件、市场/语言/feed label 一致性确认、可选标签、识别类型和版本、缺失/重复计数、少量非敏感 ID 预览和修复指引。只有两侧有效且确认后才启用 Run comparison。示例走同一路径，切换时两侧一起清空。
+- [x] app/page.tsx 副标题换成 “Compare two files locally to find mismatched Offer IDs, GTINs and variants.”。components/results/ 分组呈现直接、唯一候选、歧义与冲突、未匹配、输入错误，说明各分母和覆盖。按状态、问题、字段方法和商品 ID 搜索。每行 review_id、关联序号、证据、候选、原因、下一步。一次默认展开一处，对照两侧原始字段和变体。
+- [x] 完成 Copy summary、用户主动 Download CSV、Back to files、Reset all、取消和重试。状态有文字与颜色、进度和读屏提示，键盘焦点可恢复。窄屏上下卡，只有明细表可横滑。
+- [x] 退出条件为两个视口从真实选文件到下载再读 CSV 全流程通过，示例路径结果一致，失败/重试无残留。
 
 ### M4 · 性能、内容和预览验收，约 2h，QA-01 至 QA-16
 

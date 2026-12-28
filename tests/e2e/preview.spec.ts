@@ -9,7 +9,8 @@ test("preview is noindex and both samples pass in real workers", async ({ page }
   await expect(sample).toBeEnabled();
   await sample.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("File precheck passed")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Product feed" }).getByRole("status")).toContainText("RSS 2.0");
+  await expect(page.getByRole("region", { name: "Product reviews XML" }).getByRole("status")).toContainText("Reviews XML 2.5");
   await page.getByRole("button", { name: "Reset all" }).click();
   await expect(page.locator('input[type="file"]')).toHaveCount(2);
   await page.getByRole("link", { name: "Privacy" }).click();
@@ -31,13 +32,14 @@ test("rejects DTD, clears, accepts a replacement and keeps inputs local", async 
   const file = { name: "private-test.xml", mimeType: "application/xml",
     buffer: Buffer.from('<!DOCTYPE feed><feed>https://private.invalid/</feed>') };
   await input.setInputFiles(file);
-  await expect(page.getByRole("status")).toContainText("DTD");
+  const productRegion = page.getByRole("region", { name: "Product feed" });
+  await expect(productRegion.getByRole("status")).toContainText("DTD");
   await expect(page.getByText("private-test.xml")).toHaveCount(0);
   await page.getByRole("button", { name: "Clear file" }).click();
   await input.setInputFiles("fixtures/synthetic/products.csv");
-  await expect(page.getByRole("status")).toHaveText("File precheck passed");
+  await expect(productRegion.getByRole("status")).toContainText("CSV");
   await page.getByRole("button", { name: "Reset all" }).click();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(productRegion.getByRole("status")).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -64,5 +66,5 @@ test("cancel while the worker is loading, then reselect the same file", async ({
     resume.resolve();
   }
   await input.setInputFiles(file);
-  await expect(page.getByRole("status")).toHaveText("File precheck passed");
+  await expect(page.getByRole("region", { name: "Product reviews XML" }).getByRole("status")).toContainText("Reviews XML 2.5");
 });

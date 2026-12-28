@@ -10,15 +10,14 @@ export default function Home() {
 
   return (
     <>
-      <p className="mb-4 text-xs font-bold uppercase tracking-[0.15em] text-accent">
-        Development preview
-      </p>
       <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-5xl">
         Google Shopping Product Review Feed Matcher
       </h1>
       <p className="mt-5 max-w-2xl leading-relaxed text-muted sm:text-lg">
-        This preview checks file size, UTF-8 encoding and unsafe XML declarations.
-        Feed validation, ID matching and reports are still in development.
+        Compare two files locally to find mismatched Offer IDs, GTINs and variants.
+      </p>
+      <p className="mt-2 max-w-2xl text-sm text-muted">
+        Structural checks only. Full XSD validation is not included.
       </p>
       <FilePair samples={samples} />
     </>

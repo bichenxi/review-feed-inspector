@@ -12,12 +12,12 @@
 | [x] | QA-06 | Offer 指 A 且有效 GTIN 指 B 优先冲突，无冲突唯一 Brand+MPN 仅候选 | M2 |
 | [x] | QA-07 | 未知来源 SKU 与 id 同名不绑定，缺品牌或 MPN 不强配，同源显式 SKU 仅弱提示 | M2 |
 | [x] | QA-08 | 两变体共父组不扩散，URL 的 query、variant 或 locale 不同不误合并 | M2 |
-| [ ] | QA-09 | 2.4 只读告警，未知版本、坏 XML、命名空间或层级错误、两侧互换均不给正常结论 | M1 |
-| [ ] | QA-10 | 重复 review_id 或商品 id、空记录、范围冲突明确阻断，零分母无百分比 | M1/M2 |
-| [ ] | QA-11 | 大小、行数、编码、DTD、外部实体、解析中取消、迟到结果、清空重选全覆盖，无外联 | M1/M3 |
-| [ ] | QA-12 | 真下载后重新解析 CSV，按 record_type 核对计数、状态、低星保留、公式字符和长 ID 文本保护，姓名和正文哨兵串消失 | M2/M3 |
-| [ ] | QA-13 | 示例/测试隔离。审查浏览器请求、Worker、存储和日志，文件路径及内容不外传，URL 不访问 | M3 |
-| [ ] | QA-14 | 375px、1280px 键盘/焦点、进度、对比度、错误/空状态、筛选、下载、返回、重置及重复选同文件 | M3 |
+| [x] | QA-09 | 2.4 只读告警，未知版本、坏 XML、命名空间或层级错误、两侧互换均不给正常结论 | M1 |
+| [x] | QA-10 | 重复 review_id 或商品 id、空记录、范围冲突明确阻断，零分母无百分比 | M1/M2 |
+| [x] | QA-11 | 大小、行数、编码、DTD、外部实体、解析中取消、迟到结果、清空重选全覆盖，无外联 | M1/M3 |
+| [x] | QA-12 | 真下载后重新解析 CSV，按 record_type 核对计数、状态、低星保留、公式字符和长 ID 文本保护，姓名和正文哨兵串消失 | M2/M3 |
+| [x] | QA-13 | 示例/测试隔离。审查浏览器请求、Worker、存储和日志，文件路径及内容不外传，URL 不访问 | M3 |
+| [x] | QA-14 | 375px、1280px 键盘/焦点、进度、对比度、错误/空状态、筛选、下载、返回、重置及重复选同文件 | M3 |
 | [ ] | QA-15 | 合成 10k 商品、20k 关联，普通桌面目标 ≤3 秒，记录设备、浏览器、冷热运行、输入大小和耗时。移动端操作可响应，未达标则降低上限并重测 | M4 |
 | [ ] | QA-16 | 预览 noindex、无生产埋点。生产逐页 canonical、robots、sitemap、404、响应码、主流程和监控经实测，记录部署 SHA | M4/生产 |
 
@@ -52,3 +52,15 @@ M2 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warni
 - **QA-09**（M2 阻断态覆盖率抑制）：`lib/feed/match.ts` 中 `calculateCoverageRate` 在存在 `LEGACY_2_4_READ_ONLY` 或 `severity === "error"` 时返回 `null`；M3 UI 阻断待接通，故 `QA-09` 保持 `[ ]`。
 - **QA-10**（M2 `INPUT_ERROR`、范围检查与零分母）：`tests/unit/match.test.ts` 与 `tests/unit/report.test.ts` 验证可定位 `rowErrors` 转为 `INPUT_ERROR` Finding，未确认/混合范围产生 `SCOPE_NOT_CONFIRMED` / `SCOPE_MISMATCH`，零商品或存在阻塞错误时 `calculateCoverageRate` 返回 `null` 且 `buildTextSummary` 不输出百分比；M3 UI 交互阻断待接通，故 `QA-10` 保持 `[ ]`。
 - **QA-12**（M2 CSV 导出与摘要单元测试）：`tests/unit/report.test.ts` 验证 `protectCsvCell` 对 `= + - @ \t \r \n`、前置空白加公式字符、前导零（`00123`）和 `>= 12` 位长数字（`9007199254740993`、`123456789012`）加 `'` 保护；`buildCsvReport` 经 `Papa.parse` 往返校验冻结的 11 列头、`relation`（含 0-based `product_index` 与 1 星 `R-002`）、`uncovered_product`、`input_error` 三类记录、敏感 URL 参数（`token`/`email`）脱敏，且不包含任何 reviewer 姓名/正文哨兵串；`buildTextSummary` 包含计数、动作与 `'` 文本保护提示。M3 浏览器真下载与再解析待接入，故 `QA-12` 保持 `[ ]`。
+
+
+### M3 阶段证据（分阶段 Worker、作用域确认与结果诊断 UI）
+
+M3 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warnings、`tsc --noEmit` 通过、`vitest` 7 个文件 100 项单元测试通过、`test:schema` 通过、`next build` 通过、`playwright test` 在 `chromium-375` 与 `chromium-1280` 两个视口共 16 项 E2E 全通过）：
+
+- **QA-09**（2.4 只读与阻断闭环）：`tests/unit/worker-protocol.test.ts` 验证 `prepareSlot` 对 2.4 XML 标记 `readOnlyWarning: true` 与 `LEGACY_2_4_READ_ONLY` 且 `runAuditSession` 返回 `ok: false, readOnly24: true`；`tests/e2e/audit-flow.spec.ts` 验证 UI 选择 `reviews-2.4.xml` 后提示 2.4 只读并禁用 `"Run comparison"`，同时保留另一侧已准备的商品快照。
+- **QA-10**（范围冲突与零分母阻断）：`tests/unit/worker-protocol.test.ts` 验证未确认范围（`SCOPE_NOT_CONFIRMED`）与混合范围（`SCOPE_MISMATCH`）在 `runAuditSession` 阻断；`tests/e2e/audit-flow.spec.ts` 验证勾选 `Mixed markets or languages` 后显示拆分警告并禁用 `"Run comparison"`；`components/results/summary-cards.tsx` 在 `calculateCoverageRate` 返回 `null` 时隐藏百分比。
+- **QA-11**（单次读、取消、迟到消息与重选）：`tests/unit/worker-protocol.test.ts` 通过 `vi.spyOn(blob, "arrayBuffer")` 断言每个 `Blob` 只读一次且 `UNSAFE_XML` 不泄漏文件正文；`tests/e2e/preview.spec.ts` 验证 `DOCTYPE` 拒绝、Worker 加载中 `Cancel` 恢复输入框并可立即重选同文件；`tests/e2e/audit-flow.spec.ts` 验证单槽清除不影响另一槽位，以及清空后连续两次重选同一本地文件均可重新准备。`components/upload/file-pair.tsx` 维持独立槽位 Worker（`workers.current.product`、`workers.current.reviews`）与独立审计 Worker（`workers.current.audit`），以单调递增 `requestId` 丢弃迟到消息。
+- **QA-12**（浏览器真下载再解析与防泄漏）：`tests/e2e/audit-flow.spec.ts` 在 `375px` 与 `1280px` 下执行真实点击 `"Download CSV"`（`review-feed-audit.csv`，立即调用 `URL.revokeObjectURL`），使用 `Papa.parse` 再解析下载文件验证 `relation`（3 条，含 1 星 `R-002`）与 `uncovered_product`（`MUG-002`），且零 reviewer 姓名、正文或文件名泄露；`tests/unit/worker-protocol.test.ts` 验证在 UI 筛选激活状态下 `downloadAuditCsv` 仍导出全量未筛选结果。
+- **QA-13**（示例隔离、零外联与零存储）：`tests/e2e/preview.spec.ts` 与 `tests/e2e/audit-flow.spec.ts` 验证 `"Try sample files"` 经同一 Worker 引擎跑通，退出示例时两侧同步清空；Playwright 网络拦截确认零外联及零文件路径/内容传输；`localStorage`、`sessionStorage`、`indexedDB` 均为 `0`。
+- **QA-14**（双视口交互、无障碍与焦点）：`tests/e2e/preview.spec.ts` 与 `tests/e2e/audit-flow.spec.ts` 在 `chromium-375` 与 `chromium-1280` 验证：主页无 `"Development preview"` 徽标且精确文案一致、结果页 `scrollWidth <= innerWidth`（仅表格容器横滑）、默认仅展开首行详情且切换时自动收起前一行、分组 Tab（`All` / `Direct` / `Single Candidate` / `Ambiguous & Conflicts` / `Unmatched` / `Input Errors` / `Product Coverage`）、搜索框、`Copy summary`、`Back to files`（保留已准备输入并恢复焦点）与 `Reset all`。
