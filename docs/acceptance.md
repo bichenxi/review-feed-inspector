@@ -82,3 +82,11 @@ M4 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warni
   - **单元测试与预览站**：`tests/unit/seo-config.test.ts` 验证默认空 env、非 HTTPS、`pages.dev`、`localhost`、`127.0.0.1` 均禁用索引，仅 `NEXT_PUBLIC_SITE_MODE=production` + 合法公开 HTTPS origin 启用索引与尾斜杠 `canonicalUrl`，并校验 `buildHeadersContent` 格式化输出。`tests/e2e/guides-seo.spec.ts` 验证 `/`、`/privacy/`、`/guides/product-review-id-mismatch/`、`/guides/google-product-review-feed-2-5/`（含官方 schema 更新日期 `Last updated 2026-12-17 UTC`）、`/guides/missing-product-id/` 在双视口均返回 200、唯一 title、description、单 H1、`noindex, nofollow`、零横向溢出、内链可达、`robots.txt` `Disallow: /` 与不存在路径 404，且 `/privacy/` 详述浏览器处理、`'` CSV 公式保护、`URL.revokeObjectURL`、零存储/零分析与独立性声明。
   - **生产模式导出检查（本地 `out/`，未部署）**：以 `NEXT_PUBLIC_SITE_MODE=production NEXT_PUBLIC_SITE_ORIGIN=https://inspector.example.com npm run build` 验证 `out/robots.txt` 输出 `Allow: /` 与 `Sitemap: https://inspector.example.com/sitemap.xml`、`out/sitemap.xml` 列出全部 5 个尾斜杠 URL、`out/_headers` 省略 `X-Robots-Tag` 且保留 CSP/security headers、5 个 HTML 页面均带 `index, follow` 与尾斜杠 `<link rel="canonical">`，同时 tracked `public/_headers` 保持不变。
   - **线上生产主机、Cloudflare Pages、监控与 GSC**：**Pending authorization**（未执行任何 Cloudflare Pages 部署、域名绑定、DNS 或 GSC 操作）。
+
+### 回归修复复核（Adversarial Regressions）
+
+针对边界挑战发现的 3 项解析与索引回归问题（`tests/unit/adversarial-regressions.test.ts`，3 项用例），已修复 `lib/feed/parse-product.ts` 与 `lib/feed/index.ts`：
+- `parseProductFeed`（XML 与 CSV/TSV）在解析阶段统一调用 `scrubSensitiveUrl`，消除凭据/敏感参数跨 Worker 边界风险并与 `parseReviewFeed` 的 `byUrl` 保持对称匹配；
+- CSV/TSV 表头探测改用遵循 RFC-4180 双引号转义状态的 `firstNonBlankHeaderRecord`，支持含嵌入换行的带引号表头；
+- `buildProductIndex` 对同一 `Product` 对象引用在 `byGTIN` 中按引用去重，避免单商品列等价 12/14 位 GTIN 被误判为 `DUPLICATE_GTIN`（不同商品共享 GTIN 仍保留多候选）。
+- 复核命令：`PW_CHANNEL=chrome npm run check`（9 个单元测试文件 108 项全通过、24 项双视口 E2E 全通过、`eslint` 0 warnings、`tsc --noEmit` 与 `test:schema` 通过）及 `node scripts/benchmark.mjs`（冷/热运行 403.78 ms / 374.02 ms / 254.59 ms）。

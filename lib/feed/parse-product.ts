@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { SaxesParser } from "saxes";
+import { scrubSensitiveUrl } from "./normalize";
 import { limits } from "./preflight";
 import type {
   ErrorLocation,
@@ -329,13 +330,19 @@ function parseProductXml(text: string): ParseProductResult {
         } else if (closed.local === "link") {
           const trimmed = closed.text.trim();
           if (trimmed.length > 0 && currentItem.namespacedLink === undefined) {
-            currentItem.namespacedLink = trimmed;
+            const scrubbed = scrubSensitiveUrl(trimmed);
+            if (scrubbed.length > 0) {
+              currentItem.namespacedLink = scrubbed;
+            }
           }
         }
       } else if (closed.uri === "" && closed.local === "link") {
         const trimmed = closed.text.trim();
         if (trimmed.length > 0 && currentItem.fallbackLink === undefined) {
-          currentItem.fallbackLink = trimmed;
+          const scrubbed = scrubSensitiveUrl(trimmed);
+          if (scrubbed.length > 0) {
+            currentItem.fallbackLink = scrubbed;
+          }
         }
       }
       return;
@@ -450,19 +457,50 @@ function parseProductXml(text: string): ParseProductResult {
   };
 }
 
-function firstNonBlankLine(text: string): string {
+function firstNonBlankHeaderRecord(text: string): string {
   let pos = 0;
   while (pos < text.length) {
-    let end = text.indexOf("\n", pos);
-    if (end === -1) end = text.length;
-    let line = text.slice(pos, end);
-    if (line.endsWith("\r")) {
-      line = line.slice(0, -1);
+    const start = pos;
+    let inQuotes = false;
+    let atFieldStart = true;
+    let recordEnd = text.length;
+    let nextPos = text.length;
+
+    for (let i = start; i < text.length; i++) {
+      const ch = text.charCodeAt(i);
+      if (inQuotes) {
+        if (ch === 34 /* " */) {
+          if (text.charCodeAt(i + 1) === 34) {
+            i += 1;
+          } else {
+            inQuotes = false;
+          }
+        }
+      } else {
+        if (ch === 34 /* " */ && atFieldStart) {
+          inQuotes = true;
+          atFieldStart = false;
+        } else if (ch === 44 /* , */ || ch === 9 /* \t */) {
+          atFieldStart = true;
+        } else if (ch === 10 /* \n */) {
+          recordEnd = i;
+          nextPos = i + 1;
+          break;
+        } else if (ch === 13 /* \r */) {
+          recordEnd = i;
+          nextPos = text.charCodeAt(i + 1) === 10 ? i + 2 : i + 1;
+          break;
+        } else {
+          atFieldStart = false;
+        }
+      }
     }
-    if (line.trim().length > 0) {
-      return line;
+
+    const record = text.slice(start, recordEnd);
+    if (record.trim().length > 0) {
+      return record;
     }
-    pos = end + 1;
+    pos = nextPos;
   }
   return "";
 }
@@ -534,7 +572,7 @@ function parseProductDelimited(text: string): ParseProductResult {
   const missingFieldCounts = { id: 0 };
   let duplicateIdCount = 0;
 
-  const headerLine = firstNonBlankLine(text);
+  const headerLine = firstNonBlankHeaderRecord(text);
   const detected = detectCsvOrTsv(headerLine);
   if (!detected) {
     issues.push(
@@ -712,7 +750,8 @@ function parseProductDelimited(text: string): ParseProductResult {
       const mpn = readTrimmed("mpn");
       const sku = readTrimmed("sku");
       const itemGroupId = readTrimmed("item_group_id");
-      const link = readTrimmed("link");
+      const rawLink = readTrimmed("link");
+      const link = rawLink !== undefined ? scrubSensitiveUrl(rawLink) : undefined;
 
       const product: Product = {
         offerId: rawId,
@@ -721,7 +760,7 @@ function parseProductDelimited(text: string): ParseProductResult {
         ...(mpn !== undefined ? { mpn } : {}),
         ...(sku !== undefined ? { sku } : {}),
         ...(itemGroupId !== undefined ? { itemGroupId } : {}),
-        ...(link !== undefined ? { link } : {}),
+        ...(link !== undefined && link.length > 0 ? { link } : {}),
       };
 
       products.push(product);

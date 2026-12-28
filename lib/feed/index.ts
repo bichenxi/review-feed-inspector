@@ -12,10 +12,12 @@ export interface ProductIndex {
   byUrl: Map<string, Product[]>;
 }
 
-function appendToMap<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+function appendToMap<K, V>(map: Map<K, V[]>, key: K, value: V, dedupeRef = false): void {
   const existing = map.get(key);
   if (existing) {
-    existing.push(value);
+    if (!dedupeRef || !existing.includes(value)) {
+      existing.push(value);
+    }
   } else {
     map.set(key, [value]);
   }
@@ -44,7 +46,7 @@ export function buildProductIndex(products: readonly Product[]): ProductIndex {
     for (const rawGtin of product.gtins) {
       const gtinRes = validateAndNormalizeGtin(rawGtin);
       if (gtinRes.ok) {
-        appendToMap(byGTIN, gtinRes.normalized14, product);
+        appendToMap(byGTIN, gtinRes.normalized14, product, true);
       }
     }
 
