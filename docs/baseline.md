@@ -19,3 +19,16 @@
 ## 仍未验证
 
 合成 XSD 通过只说明样例结构。尚无真实匹配引擎、实际导出的诊断 CSV、浏览器完整结构校验、性能实测或生产环境结果。浏览器网络断言仅覆盖现有预检路径。移动视口使用桌面 Chrome 模拟。详见 [QA 清单](acceptance.md)。
+
+---
+
+# M4 规模基准与本地发布就绪基线
+
+2026-12-28 在 macOS (`darwin arm64` / Apple M4 Pro / 14 cores)、Node `v24.4.0`、npm `10.9.7`、Chrome `157.0.8103.79` 执行。
+
+| 命令/检查 | 实测结果 |
+|---|---|
+| `node scripts/benchmark.mjs` | 10,000 商品 / 10,000 评论 / 20,000 关联（含 Exact / GTIN / Brand+MPN / Ambiguous / Conflict / Unmatched）及 4.92 MB CSV 导出：冷运行 RSS XML `392.49 ms`（prepareProduct `105.03 ms`、prepareReviews `144.29 ms`、runAudit `98.14 ms`、downloadCsv `45.03 ms`）；热运行 RSS XML `374.02 ms`；热运行 CSV `267.28 ms`。输入体积：`products.xml` 2,522,572 B、`products.csv` 1,152,490 B、`reviews.xml` 2,980,272 B。峰值内存：`rss` 521,502,720 B、`heapTotal` 341,573,632 B、`heapUsed` 213,361,504 B。均远低于 3,000 ms 目标，无需下调上限。 |
+| `PW_CHANNEL=chrome npm run check` | `eslint` 0 warnings、`next typegen && tsc --noEmit` 通过、`vitest` 8 个文件 105 项单元测试通过、`test:schema` 通过、`next build` + `postbuild` 生成静态导出及 `out/_headers`、`playwright test` 在 `375×900` 与 `1280×900` 共 24 项 E2E 全通过。 |
+| 生产导出隔离核验（未部署） | `NEXT_PUBLIC_SITE_MODE=production NEXT_PUBLIC_SITE_ORIGIN=https://inspector.example.com npm run build` 验证 `out/robots.txt`（`Allow: /` + `Sitemap`）、`out/sitemap.xml`（5 个尾斜杠 URL）、`out/_headers`（移除 `X-Robots-Tag` 且保留全部安全头）、5 页 `<meta name="robots" content="index, follow">` 与 `<link rel="canonical">`，且 `public/_headers` 保持不变。 |
+| 生产主机与线上验证 | **Pending authorization**（未部署 Cloudflare Pages，未绑定域名，未操作 GSC）。 |

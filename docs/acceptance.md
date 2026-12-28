@@ -18,7 +18,7 @@
 | [x] | QA-12 | 真下载后重新解析 CSV，按 record_type 核对计数、状态、低星保留、公式字符和长 ID 文本保护，姓名和正文哨兵串消失 | M2/M3 |
 | [x] | QA-13 | 示例/测试隔离。审查浏览器请求、Worker、存储和日志，文件路径及内容不外传，URL 不访问 | M3 |
 | [x] | QA-14 | 375px、1280px 键盘/焦点、进度、对比度、错误/空状态、筛选、下载、返回、重置及重复选同文件 | M3 |
-| [ ] | QA-15 | 合成 10k 商品、20k 关联，普通桌面目标 ≤3 秒，记录设备、浏览器、冷热运行、输入大小和耗时。移动端操作可响应，未达标则降低上限并重测 | M4 |
+| [x] | QA-15 | 合成 10k 商品、20k 关联，普通桌面目标 ≤3 秒，记录设备、浏览器、冷热运行、输入大小和耗时。移动端操作可响应，未达标则降低上限并重测 | M4 |
 | [ ] | QA-16 | 预览 noindex、无生产埋点。生产逐页 canonical、robots、sitemap、404、响应码、主流程和监控经实测，记录部署 SHA | M4/生产 |
 
 ## 证据提交
@@ -64,3 +64,21 @@ M3 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warni
 - **QA-12**（浏览器真下载再解析与防泄漏）：`tests/e2e/audit-flow.spec.ts` 在 `375px` 与 `1280px` 下执行真实点击 `"Download CSV"`（`review-feed-audit.csv`，立即调用 `URL.revokeObjectURL`），使用 `Papa.parse` 再解析下载文件验证 `relation`（3 条，含 1 星 `R-002`）与 `uncovered_product`（`MUG-002`），且零 reviewer 姓名、正文或文件名泄露；`tests/unit/worker-protocol.test.ts` 验证在 UI 筛选激活状态下 `downloadAuditCsv` 仍导出全量未筛选结果。
 - **QA-13**（示例隔离、零外联与零存储）：`tests/e2e/preview.spec.ts` 与 `tests/e2e/audit-flow.spec.ts` 验证 `"Try sample files"` 经同一 Worker 引擎跑通，退出示例时两侧同步清空；Playwright 网络拦截确认零外联及零文件路径/内容传输；`localStorage`、`sessionStorage`、`indexedDB` 均为 `0`。
 - **QA-14**（双视口交互、无障碍与焦点）：`tests/e2e/preview.spec.ts` 与 `tests/e2e/audit-flow.spec.ts` 在 `chromium-375` 与 `chromium-1280` 验证：主页无 `"Development preview"` 徽标且精确文案一致、结果页 `scrollWidth <= innerWidth`（仅表格容器横滑）、默认仅展开首行详情且切换时自动收起前一行、分组 Tab（`All` / `Direct` / `Single Candidate` / `Ambiguous & Conflicts` / `Unmatched` / `Input Errors` / `Product Coverage`）、搜索框、`Copy summary`、`Back to files`（保留已准备输入并恢复焦点）与 `Reset all`。
+
+### M4 阶段证据（规模基准、指南内容与预览/生产构建隔离）
+
+M4 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warnings、`tsc --noEmit` 通过、`vitest` 8 个文件 105 项单元测试通过、`test:schema` 通过、`next build` + `postbuild` 通过、`playwright test` 在 `chromium-375` 与 `chromium-1280` 两个视口共 24 项 E2E 全通过）：
+
+- **QA-15**（10k 商品 / 20k 关联规模基准与移动端分页响应）：
+  - **测试环境**：macOS `darwin arm64`（Apple M4 Pro，14 核）、Node `v24.4.0`、Chrome `157.0.8103.79`。
+  - **输入规模**（内存确定性生成，未提交到仓库）：`10,000` 商品（`products.xml` 2,522,572 B、`products.csv` 1,152,490 B）与 `10,000` 评论 / `20,000` 关联（`reviews.xml` 2,980,272 B；覆盖 `EXACT_OFFER_ID` 10,000、`EXACT_GTIN_CANDIDATE` 3,000、`BRAND_MPN_CANDIDATE` 3,000、`AMBIGUOUS` 2,000、`CONFLICT` 1,000、`UNMATCHED` 1,000），生成 CSV `4,921,807` B。
+  - **实测耗时**（`node scripts/benchmark.mjs`）：
+    - 冷运行（RSS XML + 2.5 XML）：`392.49 ms`（prepareProduct `105.03 ms`、prepareReviews `144.29 ms`、runAudit `98.14 ms`、downloadCsv `45.03 ms`）
+    - 热运行（RSS XML + 2.5 XML）：`374.02 ms`（prepareProduct `97.15 ms`、prepareReviews `130.10 ms`、runAudit `103.63 ms`、downloadCsv `43.13 ms`）
+    - 热运行（CSV + 2.5 XML）：`267.28 ms`（prepareProduct `7.67 ms`、prepareReviews `132.97 ms`、runAudit `83.00 ms`、downloadCsv `43.64 ms`）
+    - 进程峰值内存：`rss` 521,502,720 B、`heapTotal` 341,573,632 B、`heapUsed` 213,361,504 B。
+  - **移动端分页与无溢出验证**：`tests/e2e/guides-seo.spec.ts` 在 `chromium-375` 与 `chromium-1280` 下运行 250 条合成匹配，验证 50 行/页分页（`tbody tr <= 51`）、翻页响应与 `scrollWidth <= innerWidth`。
+- **QA-16**（预览 `noindex` 与生产导出开关已本地验证；线上部署保持未勾选 `[ ]`）：
+  - **单元测试与预览站**：`tests/unit/seo-config.test.ts` 验证默认空 env、非 HTTPS、`pages.dev`、`localhost`、`127.0.0.1` 均禁用索引，仅 `NEXT_PUBLIC_SITE_MODE=production` + 合法公开 HTTPS origin 启用索引与尾斜杠 `canonicalUrl`，并校验 `buildHeadersContent` 格式化输出。`tests/e2e/guides-seo.spec.ts` 验证 `/`、`/privacy/`、`/guides/product-review-id-mismatch/`、`/guides/google-product-review-feed-2-5/`（含官方 schema 更新日期 `Last updated 2026-12-17 UTC`）、`/guides/missing-product-id/` 在双视口均返回 200、唯一 title、description、单 H1、`noindex, nofollow`、零横向溢出、内链可达、`robots.txt` `Disallow: /` 与不存在路径 404，且 `/privacy/` 详述浏览器处理、`'` CSV 公式保护、`URL.revokeObjectURL`、零存储/零分析与独立性声明。
+  - **生产模式导出检查（本地 `out/`，未部署）**：以 `NEXT_PUBLIC_SITE_MODE=production NEXT_PUBLIC_SITE_ORIGIN=https://inspector.example.com npm run build` 验证 `out/robots.txt` 输出 `Allow: /` 与 `Sitemap: https://inspector.example.com/sitemap.xml`、`out/sitemap.xml` 列出全部 5 个尾斜杠 URL、`out/_headers` 省略 `X-Robots-Tag` 且保留 CSP/security headers、5 个 HTML 页面均带 `index, follow` 与尾斜杠 `<link rel="canonical">`，同时 tracked `public/_headers` 保持不变。
+  - **线上生产主机、Cloudflare Pages、监控与 GSC**：**Pending authorization**（未执行任何 Cloudflare Pages 部署、域名绑定、DNS 或 GSC 操作）。

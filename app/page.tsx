@@ -1,5 +1,15 @@
 import { readFileSync } from "node:fs";
+import type { Metadata } from "next";
 import FilePair from "@/components/upload/file-pair";
+import { buildPageMetadata } from "@/lib/site-config";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Google Shopping Product Review Feed Matcher | Review Feed Inspector",
+  description:
+    "Compare a Google Shopping product feed against a Google Product Reviews XML 2.5 feed locally in your browser to diagnose Offer ID, GTIN, Brand+MPN, and variant mismatches.",
+  path: "/",
+  useAbsoluteTitle: true,
+});
 
 export default function Home() {
   // Build-time only. Do not fetch examples after the user selects a file.
