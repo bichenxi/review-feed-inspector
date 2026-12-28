@@ -21,9 +21,9 @@
 
 ### M2 · 匹配、统计与报告，约 1.5h，QA-01 至 QA-10、QA-12 单测
 
-- [ ] 先固化 [判定表](contract.md) 的正反例，尤其冲突覆盖直接命中、多引用部分失配、零分母、重复 ID、弱证据及 CSV 公式保护。
-- [ ] match.ts 接收已确认范围、索引和关联，输出每关联一个 Finding。单独汇总 review、relation、offer reference 和覆盖。report.ts 冻结 CSV 列和摘要。
-- [ ] 退出条件为真实解析后得到 expected.json 的三条状态与有序候选，计数守恒。带多引用、重复和冲突的用例也通过。浏览器代码禁止导入 expected.json。
+- [x] 先固化 [判定表](contract.md) 的正反例，尤其冲突覆盖直接命中、多引用部分失配、零分母、重复 ID、弱证据及 CSV 公式保护。
+- [x] match.ts 接收已确认范围、索引和关联，输出每关联一个 Finding。单独汇总 review、relation、offer reference 和覆盖。report.ts 冻结 CSV 列和摘要。
+- [x] 退出条件为真实解析后得到 expected.json 的三条状态与有序候选，计数守恒。带多引用、重复和冲突的用例也通过。浏览器代码禁止导入 expected.json。
 
 ## 迭代二 · 真实交互与发布准备
 
