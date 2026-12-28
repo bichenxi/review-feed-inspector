@@ -1,5 +1,5 @@
 import { buildProductIndex } from "./index";
-import { auditFeeds } from "./match";
+import { auditFeeds, CandidateLimitError } from "./match";
 import { parseProductFeed } from "./parse-product";
 import { parseReviewFeed } from "./parse-review";
 import { errors as preflightErrors, readAndDecodeUtf8, type PreflightErrorCode } from "./preflight";
@@ -316,7 +316,7 @@ function sliceCandidateProducts(
   items: readonly Finding[],
   allCandidates: Record<string, Product>
 ): Record<string, Product> {
-  const subset: Record<string, Product> = {};
+  const subset: Record<string, Product> = Object.create(null);
   for (const item of items) {
     for (const offerId of item.candidateOfferIds) {
       const prod = allCandidates[offerId];
@@ -432,14 +432,23 @@ export function runAuditSession(input: RunAuditSessionInput): RunAuditSessionRes
   }
 
   const index = buildProductIndex(product.products);
-  const audit = auditFeeds({
-    products: product.products,
-    index,
-    reviews: reviews.reviews,
-    rowErrors: reviews.rowErrors,
-    issues: [...product.issues, ...reviews.issues],
-    scope,
-  });
+  let audit;
+  try {
+    audit = auditFeeds({
+      products: product.products, index, reviews: reviews.reviews,
+      rowErrors: reviews.rowErrors, issues: [...product.issues, ...reviews.issues], scope,
+    });
+  } catch (error) {
+    if (!(error instanceof CandidateLimitError)) throw error;
+    return {
+      ok: false, readOnly24, candidateProducts: {}, uncoveredProducts: [],
+      issues: [{
+        code: "CANDIDATE_LIMIT_EXCEEDED", severity: "error",
+        message: "The comparison exceeds 250,000 evidence links or a product URL exceeds 64 path segments.",
+        nextStep: "Check product URLs and split large variant groups into smaller matching snapshots.",
+      }],
+    };
+  }
 
   const reasonSet = new Set<string>();
   for (const finding of audit.findings) {
@@ -464,23 +473,7 @@ export function runAuditSession(input: RunAuditSessionInput): RunAuditSessionRes
     input_errors: audit.summary.byStatus.INPUT_ERROR,
   };
 
-  const trimmedLabel = scope.feedLabel?.trim();
-  const baseSummary = buildTextSummary(audit, {
-    ...(trimmedLabel ? { feedLabel: trimmedLabel } : {}),
-  });
-  const extraLines: string[] = [];
-  if (audit.summary.directOfferIds.length > 0) {
-    extraLines.push(
-      `Direct Offer IDs (up to 5): ${audit.summary.directOfferIds.slice(0, 5).join(", ")}`
-    );
-  }
-  if (audit.summary.uncoveredOfferIds.length > 0) {
-    extraLines.push(
-      `Uncovered Offer IDs (up to 5): ${audit.summary.uncoveredOfferIds.slice(0, 5).join(", ")}`
-    );
-  }
-  const textSummary =
-    extraLines.length > 0 ? `${baseSummary}\n${extraLines.join("\n")}` : baseSummary;
+  const textSummary = buildTextSummary(audit);
 
   const session: AuditSession = {
     audit,

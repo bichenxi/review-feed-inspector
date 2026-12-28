@@ -15,6 +15,7 @@ const MAX_XML_DEPTH = 32;
 const MAX_NODE_CHARS = 100_000;
 
 const PRODUCT_ID_CONTAINERS: Record<string, string> = {
+  asins: "asin", // Valid metadata, never a matching key.
   offer_ids: "offer_id",
   gtins: "gtin",
   brands: "brand",
@@ -200,6 +201,13 @@ export function parseReviewFeed(text: string): ParseReviewResult {
     const column = Math.max(1, parser.column);
     let captureText = false;
 
+    if (tag.uri || stack.at(-1)?.captureText ||
+        (depth === 1 && ((tag.local === "version" && sawVersion) ||
+        (tag.local === "reviews" && sawReviewsContainer))) ||
+        (depth === 3 && tag.local === "review_id" && currentReview?.reviewId !== undefined)) {
+      abortWith(makeIssue("INVALID_XML", "Unexpected namespace, nested value or repeated field.",
+        "Use the original Google Product Reviews XML structure.", { line, column }));
+    }
     if (depth === 0) {
       if (tag.local === "rss") {
         abortWith(
@@ -354,7 +362,7 @@ export function parseReviewFeed(text: string): ParseReviewResult {
       currentReview !== null &&
       currentProduct !== null
     ) {
-      if (!(tag.local in PRODUCT_ID_CONTAINERS)) {
+      if (!Object.hasOwn(PRODUCT_ID_CONTAINERS, tag.local)) {
         currentReview.rowErrors.push(
           makeIssue(
             "INVALID_XML",
@@ -502,9 +510,13 @@ export function parseReviewFeed(text: string): ParseReviewResult {
     ) {
       const containerLocal = stack[6]?.local ?? "";
       if (containerLocal === "offer_ids" && closed.local === "offer_id") {
-        // Preserve raw offer_id whitespace without trimming; ignore completely empty/whitespace-only tags.
+        // An empty sibling must not upgrade a partial reference to a direct match.
         if (closed.text.trim().length > 0) {
           currentProduct.offerIds.push(closed.text);
+        } else {
+          currentReview?.rowErrors.push(makeIssue("MISSING_REQUIRED_FIELD",
+            "An offer reference is empty.", "Provide a verified Offer ID for each reference.",
+            { line: closed.line, column: closed.column, field: "offer_id", productIndex: currentProduct.productIndex }));
         }
       } else if (containerLocal === "gtins" && closed.local === "gtin") {
         const v = closed.text.trim();
@@ -578,7 +590,7 @@ export function parseReviewFeed(text: string): ParseReviewResult {
 
       seenReviewIds.add(rev.reviewId);
 
-      if (!rev.sawProducts) {
+      if (!rev.sawProducts || rev.relations.length === 0) {
         issues.push(
           makeIssue(
             "MISSING_REQUIRED_FIELD",

@@ -235,3 +235,14 @@ describe("buildCsvReport & buildTextSummary — QA-12 round-trip & privacy", () 
     expect(summaryWithError).not.toMatch(/\d+(\.\d+)?%/);
   });
 });
+
+it("redacts emails used as identifiers in report fields", () => {
+  const email = "private@example.org";
+  const products = [{ offerId: email, gtins: [] }];
+  const reviews = parseReviewFeed(readFileSync(fixturePath("reviews.xml"), "utf8")
+    .replace("R-001", email).replace("MUG-001", email)).reviews;
+  const csv = buildCsvReport(auditFeeds({ products, reviews, index: buildProductIndex(products),
+    scope: confirmedScope, issues: [], rowErrors: [] }));
+  expect(csv).not.toContain(email);
+  expect(csv).toContain("[REDACTED]");
+});

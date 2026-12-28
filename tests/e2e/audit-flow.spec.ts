@@ -170,7 +170,8 @@ test.describe("M3 full audit flow, CSV round-trip, privacy & accessibility", () 
     const copied = await page.evaluate(
       () => (window as unknown as { __copiedSummary?: string }).__copiedSummary ?? ""
     );
-    expect(copied).toContain("MUG-001");
+    expect(copied).toContain("3 relations");
+    expect(copied).not.toMatch(/MUG-00|R-00/);
 
     // Back to files preserves prepared inputs
     await page.getByRole("button", { name: "Back to files" }).click();

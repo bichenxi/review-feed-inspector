@@ -90,3 +90,9 @@ M4 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warni
 - CSV/TSV 表头探测改用遵循 RFC-4180 双引号转义状态的 `firstNonBlankHeaderRecord`，支持含嵌入换行的带引号表头；
 - `buildProductIndex` 对同一 `Product` 对象引用在 `byGTIN` 中按引用去重，避免单商品列等价 12/14 位 GTIN 被误判为 `DUPLICATE_GTIN`（不同商品共享 GTIN 仍保留多候选）。
 - 复核命令：`PW_CHANNEL=chrome npm run check`（9 个单元测试文件 108 项全通过、24 项双视口 E2E 全通过、`eslint` 0 warnings、`tsc --noEmit` 与 `test:schema` 通过）及 `node scripts/benchmark.mjs`（冷/热运行 403.78 ms / 374.02 ms / 254.59 ms）。
+
+### 项目负责人复核
+
+以 492b846 为初审起点。新增 11 个单元用例，并将复制摘要的浏览器断言改为验证数量且排除 ID。macOS arm64、Node 24.4.0、本机 Chrome 下最终 npm run check 通过，119 项单测和 24 项浏览器测试通过，合成 2.5 XSD 通过。10k/20k Node 基准冷 XML 422.52 ms、热 XML 388.12 ms、热 CSV 272.43 ms。浏览器仅验证双视口和分页，不能据此承诺手机端耗时。
+
+生产模式使用保留域名离线验证 5 页、索引配置与 404 产物及 10 项主流程。另模拟 CF_PAGES_BRANCH=feat/test 误带生产变量，仍禁索引。CI 对最终提交重复检查生产和预览。线上 QA-16 未执行，按 [部署手册](deployment.md) 补证。

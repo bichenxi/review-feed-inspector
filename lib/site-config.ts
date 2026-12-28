@@ -21,7 +21,7 @@ const SECURITY_HEADERS = [
 ] as const;
 
 function isDisallowedHost(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
+  const lower = hostname.toLowerCase().replace(/\.$/, "");
   if (
     lower === "localhost" ||
     lower.endsWith(".localhost") ||
@@ -61,7 +61,8 @@ function parseValidProductionOrigin(rawOrigin: string | undefined): string | nul
 export function getSiteConfig(
   env: Record<string, string | undefined> = process.env
 ): SiteConfig {
-  const modeIsProd = env.NEXT_PUBLIC_SITE_MODE === "production";
+  const modeIsProd = env.NEXT_PUBLIC_SITE_MODE === "production" &&
+    (!env.CF_PAGES_BRANCH || env.CF_PAGES_BRANCH === "main");
   if (!modeIsProd) {
     return {
       isProduction: false,

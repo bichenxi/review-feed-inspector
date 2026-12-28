@@ -119,7 +119,7 @@ export default function FindingsTable({
                     </td>
                     <td className="px-3 py-3 font-mono text-xs text-ink">
                       {finding.candidateOfferIds.length > 0
-                        ? finding.candidateOfferIds.join(", ")
+                        ? candidatePreview(finding.candidateOfferIds)
                         : "—"}
                     </td>
                     <td className="max-w-[180px] px-3 py-3 font-mono text-xs text-muted">
@@ -218,7 +218,7 @@ export default function FindingsTable({
                                       {ev.transform ? ` [${ev.transform}]` : ""}
                                       {ev.comparedValue ? ` -> "${ev.comparedValue}"` : ""}
                                       {ev.candidateOfferIds.length > 0
-                                        ? ` => ${ev.candidateOfferIds.join(", ")}`
+                                        ? ` => ${candidatePreview(ev.candidateOfferIds)}`
                                         : " => no hit"}
                                     </li>
                                   ))}
@@ -230,6 +230,7 @@ export default function FindingsTable({
                           <div className="rounded-lg border border-line bg-white p-3.5">
                             <h4 className="text-xs font-bold uppercase tracking-wide text-muted">
                               Matched / candidate product fields ({finding.candidateOfferIds.length})
+                              {finding.candidateOfferIds.length > 50 && " · First 50 shown. Download CSV for all IDs."}
                             </h4>
                             {finding.candidateOfferIds.length === 0 ? (
                               <p className="mt-2.5 text-xs text-muted">
@@ -237,7 +238,7 @@ export default function FindingsTable({
                               </p>
                             ) : (
                               <div className="mt-2.5 space-y-3">
-                                {finding.candidateOfferIds.map((offerId) => {
+                                {finding.candidateOfferIds.slice(0, 50).map((offerId) => {
                                   const prod = candidateProducts[offerId];
                                   return (
                                     <div
@@ -329,4 +330,8 @@ export default function FindingsTable({
       ) : null}
     </div>
   );
+}
+
+function candidatePreview(ids: readonly string[]) {
+  return ids.length > 5 ? ids.slice(0, 5).join(", ") + " … (" + ids.length + " total)" : ids.join(", ");
 }

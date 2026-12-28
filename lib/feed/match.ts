@@ -83,6 +83,7 @@ function buildParentUrlIndex(products: readonly Product[]): Map<string, Product[
     }
 
     const segments = basePath.split("/").filter((s) => s.length > 0);
+    if (segments.length > 64) throw new CandidateLimitError();
     for (let len = 1; len < segments.length; len++) {
       const ancestor = `/${segments.slice(0, len).join("/")}`;
       appendProductUnique(byParentUrl, `${parsed.origin}${ancestor}`, product);
@@ -137,13 +138,24 @@ function sanitizeCandidateProduct(product: Product): Product {
   };
 }
 
+export class CandidateLimitError extends Error {
+  constructor() { super("CANDIDATE_LIMIT_EXCEEDED"); }
+}
+
 function evaluateRelation(
   rel: ReviewProductRelation,
   index: ProductIndex,
-  byParentUrl: Map<string, Product[]>
+  byParentUrl: Map<string, Product[]>,
+  budget: { remaining: number }
 ): Finding {
   const reasonCodes: string[] = [];
   const evidence: Evidence[] = [];
+
+  function record(item: Evidence) {
+    budget.remaining -= item.candidateOfferIds.length;
+    if (budget.remaining < 0) throw new CandidateLimitError();
+    evidence.push(item);
+  }
 
   // 1. Evaluate Offer IDs
   const exactMatchedOfferIds: string[] = [];
@@ -157,10 +169,18 @@ function evaluateRelation(
   for (const rawId of rel.offerIds) {
     const exactHits = index.byOfferId.get(rawId) ?? [];
     if (exactHits.length === 1) {
+      const folded = foldSpaces(rawId);
+      const siblings = index.byOfferIdFolded.get(folded) ?? [];
+      if (siblings.length > 1) {
+        spaceFoldCollisions.push(...siblings);
+        reasonCodes.push("SPACE_FOLD_COLLISION");
+        record({ sourceField: "offerId", raw: rawId, transform: "space-fold",
+          comparedValue: folded, candidateOfferIds: dedupProductOfferIds(siblings) });
+      }
       exactHitCount += 1;
       const hit = exactHits[0]!;
       exactMatchedOfferIds.push(hit.offerId);
-      evidence.push({
+      record({
         sourceField: "offerId",
         raw: rawId,
         candidateOfferIds: [hit.offerId],
@@ -168,7 +188,7 @@ function evaluateRelation(
     } else if (exactHits.length > 1) {
       duplicateExactOfferProducts.push(...exactHits);
       reasonCodes.push("DUPLICATE_PRODUCT_ID");
-      evidence.push({
+      record({
         sourceField: "offerId",
         raw: rawId,
         candidateOfferIds: dedupProductOfferIds(exactHits),
@@ -180,7 +200,7 @@ function evaluateRelation(
       if (foldedHits.length > 1) {
         spaceFoldCollisions.push(...foldedHits);
         reasonCodes.push("SPACE_FOLD_COLLISION");
-        evidence.push({
+        record({
           sourceField: "offerId",
           raw: rawId,
           transform: "space-fold",
@@ -191,7 +211,7 @@ function evaluateRelation(
         const hit = foldedHits[0]!;
         spaceFoldCandidates.push(hit);
         reasonCodes.push("SPACE_FOLD_MATCH");
-        evidence.push({
+        record({
           sourceField: "offerId",
           raw: rawId,
           transform: "space-fold",
@@ -204,7 +224,7 @@ function evaluateRelation(
         if (lowerHits.length >= 1) {
           caseMismatchCandidates.push(...lowerHits);
           reasonCodes.push("CASE_MISMATCH_WARNING");
-          evidence.push({
+          record({
             sourceField: "offerId",
             raw: rawId,
             transform: "case-warning",
@@ -212,7 +232,7 @@ function evaluateRelation(
             candidateOfferIds: dedupProductOfferIds(lowerHits),
           });
         } else {
-          evidence.push({
+          record({
             sourceField: "offerId",
             raw: rawId,
             candidateOfferIds: [],
@@ -240,7 +260,7 @@ function evaluateRelation(
     const gtinRes = validateAndNormalizeGtin(rawGtin);
     if (!gtinRes.ok) {
       reasonCodes.push(gtinRes.reason);
-      evidence.push({
+      record({
         sourceField: "gtin",
         raw: rawGtin,
         candidateOfferIds: [],
@@ -248,7 +268,7 @@ function evaluateRelation(
     } else {
       const hits = index.byGTIN.get(gtinRes.normalized14) ?? [];
       const candIds = dedupProductOfferIds(hits);
-      evidence.push({
+      record({
         sourceField: "gtin",
         raw: rawGtin,
         transform: "gtin-14",
@@ -281,12 +301,12 @@ function evaluateRelation(
     const mpn = rel.mpns[0]!;
     const hits = index.byBrandMpn.get(brand)?.get(mpn) ?? [];
     const candIds = dedupProductOfferIds(hits);
-    evidence.push({
+    record({
       sourceField: "brand",
       raw: brand,
       candidateOfferIds: candIds,
     });
-    evidence.push({
+    record({
       sourceField: "mpn",
       raw: mpn,
       candidateOfferIds: candIds,
@@ -306,18 +326,18 @@ function evaluateRelation(
   ) {
     reasonCodes.push("INCOMPLETE_BRAND_MPN");
     for (const b of rel.brands) {
-      evidence.push({ sourceField: "brand", raw: b, candidateOfferIds: [] });
+      record({ sourceField: "brand", raw: b, candidateOfferIds: [] });
     }
     for (const m of rel.mpns) {
-      evidence.push({ sourceField: "mpn", raw: m, candidateOfferIds: [] });
+      record({ sourceField: "mpn", raw: m, candidateOfferIds: [] });
     }
   } else if (rel.brands.length > 1 || rel.mpns.length > 1) {
     reasonCodes.push("UNPAIRED_BRAND_MPN");
     for (const b of rel.brands) {
-      evidence.push({ sourceField: "brand", raw: b, candidateOfferIds: [] });
+      record({ sourceField: "brand", raw: b, candidateOfferIds: [] });
     }
     for (const m of rel.mpns) {
-      evidence.push({ sourceField: "mpn", raw: m, candidateOfferIds: [] });
+      record({ sourceField: "mpn", raw: m, candidateOfferIds: [] });
     }
   }
 
@@ -326,7 +346,7 @@ function evaluateRelation(
   for (const rawSku of rel.skus) {
     const hits = index.bySku.get(rawSku) ?? [];
     const candIds = dedupProductOfferIds(hits);
-    evidence.push({
+    record({
       sourceField: "sku",
       raw: rawSku,
       candidateOfferIds: candIds,
@@ -344,7 +364,7 @@ function evaluateRelation(
       const exactHits = index.byUrl.get(normUrl) ?? [];
       if (exactHits.length > 0) {
         exactUrlMatches.push(...exactHits);
-        evidence.push({
+        record({
           sourceField: "url",
           raw: scrubbedUrl,
           comparedValue: scrubbedNormUrl,
@@ -355,14 +375,14 @@ function evaluateRelation(
         if (parentHits.length > 0) {
           parentUrlMatches.push(...parentHits);
           reasonCodes.push("PARENT_URL_MATCH");
-          evidence.push({
+          record({
             sourceField: "url",
             raw: scrubbedUrl,
             comparedValue: scrubbedNormUrl,
             candidateOfferIds: dedupProductOfferIds(parentHits),
           });
         } else {
-          evidence.push({
+          record({
             sourceField: "url",
             raw: scrubbedUrl,
             comparedValue: scrubbedNormUrl,
@@ -371,7 +391,7 @@ function evaluateRelation(
         }
       }
     } else {
-      evidence.push({
+      record({
         sourceField: "url",
         raw: scrubbedUrl,
         candidateOfferIds: [],
@@ -383,7 +403,7 @@ function evaluateRelation(
   for (const rawGroup of rel.itemGroupIds) {
     const hits = index.byGroup.get(rawGroup) ?? [];
     const candIds = dedupProductOfferIds(hits);
-    evidence.push({
+    record({
       sourceField: "itemGroupId",
       raw: rawGroup,
       candidateOfferIds: candIds,
@@ -395,7 +415,7 @@ function evaluateRelation(
   const exactOfferTargetSet = new Set(exactMatchedOfferIds);
   let hasStrongConflict = false;
 
-  if (uniqueGtinTargetSet.size > 1) {
+  if (exactOfferTargetSet.size === 0 && uniqueGtinTargetSet.size > 1) {
     hasStrongConflict = true;
   }
 
@@ -638,6 +658,7 @@ export function auditFeeds(input: AuditFeedsInput): AuditResult {
 
   const byParentUrl = buildParentUrlIndex(products);
   const findings: Finding[] = [];
+  const budget = { remaining: 250_000 };
   let offerReferences = 0;
 
   for (const review of reviews) {
@@ -658,7 +679,7 @@ export function auditFeeds(input: AuditFeedsInput): AuditResult {
           relationSnapshot: buildRelationSnapshot(rel),
         });
       } else {
-        findings.push(evaluateRelation(rel, index, byParentUrl));
+        findings.push(evaluateRelation(rel, index, byParentUrl, budget));
       }
     }
   }
@@ -694,7 +715,7 @@ export function auditFeeds(input: AuditFeedsInput): AuditResult {
   const directOfferIdSet = new Set<string>();
   const directOfferIds: string[] = [];
   const candidateStatusesByOfferId = new Map<string, Status[]>();
-  const candidateProducts: Record<string, Product> = {};
+  const candidateProducts: Record<string, Product> = Object.create(null);
 
   for (const finding of findings) {
     byStatus[finding.status] += 1;

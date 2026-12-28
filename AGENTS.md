@@ -1,6 +1,6 @@
 # Review Feed Inspector 开发交接
 
-先读 [路线图](docs/roadmap.md)、[判定合同](docs/contract.md) 和 [验收表](docs/acceptance.md)。仓库已经完成 M0。下一步从 M1 的红灯测试开始，按顺序推进到 M4。每一步都要能独立复核。
+先读 [路线图](docs/roadmap.md)、[判定合同](docs/contract.md) 和 [验收表](docs/acceptance.md)。M1–M4 本地交付已完成。保持 P0 范围，线上 QA-16 待部署后执行。
 
 ## 工作约定
 
@@ -11,6 +11,6 @@
 - 每完成一个里程碑，更新路线图勾选项、验收表和合成测试证据。提交前跑 npm run check。报告已跑/未跑、失败、限制、提交 SHA 和下一步。不能把预检成功、合成 XSD 通过或 CI 通过说成端到端验收通过。
 - 默认 feature 分支开发，遵循用户当次 Git 指令。无额外授权不改 Cloudflare、域名、GSC、生产环境或外部推广。详见 [发布说明](docs/release.md)。
 
-## 可直接交给开发 agent 的任务
+## 部署交接
 
-从 M1 开始实现免费 P0。先读取上述三份文件，按 QA-01 到 QA-11 补输入、优先级和失败用例，再接解析器及引擎。以 fixtures/synthetic/expected.json 为固定预期，让 RSS/CSV/TSV 三种商品输入复用同一份 reviews.xml。M2 后再接真实 UI 和下载，最后完成预览验收并逐项记录证据。仅留给生产环境的检查明确标为待授权。不要只交方案或演示数据。
+经用户授权的部署 agent 请按 [部署手册](docs/deployment.md) 操作。不要重新初始化项目。

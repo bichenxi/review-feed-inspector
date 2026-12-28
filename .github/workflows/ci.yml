@@ -23,3 +23,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libxml2-utils
       - run: npx playwright install --with-deps chromium
       - run: npm run check
+      - run: node scripts/verify-site.mjs --preview
+      - name: Validate production export offline
+        env:
+          CF_PAGES_BRANCH: main
+          NEXT_PUBLIC_SITE_MODE: production
+          NEXT_PUBLIC_SITE_ORIGIN: https://inspector.example.com
+        run: |
+          npm run build
+          node scripts/verify-site.mjs --production "$NEXT_PUBLIC_SITE_ORIGIN"
+          npm run test:e2e -- tests/e2e/audit-flow.spec.ts

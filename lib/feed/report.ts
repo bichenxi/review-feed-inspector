@@ -21,10 +21,6 @@ const LEADING_ZERO_DIGITS_PATTERN = /^0\d+$/;
 const LONG_DIGITS_PATTERN = /^\d{12,}$/;
 const NEEDS_CSV_QUOTE_PATTERN = /["\r\n,]|^['\s\u00A0]/;
 
-export interface TextSummaryOptions {
-  feedLabel?: string;
-}
-
 export function protectCsvCell(value: string): string {
   if (
     FORMULA_TRIGGER_PATTERN.test(value) ||
@@ -94,6 +90,10 @@ export function getNextStepForFinding(finding: Finding): string {
   }
 }
 
+function reportId(value: string): string {
+  return value.includes("@") && /@[^@\s]+\.[^@\s]+/.test(value) ? "[REDACTED]" : value;
+}
+
 export function buildCsvReport(audit: AuditResult): string {
   const lines: string[] = [formatCsvRow(CSV_HEADERS)];
 
@@ -101,7 +101,7 @@ export function buildCsvReport(audit: AuditResult): string {
     const sourceFields = dedupStrings(finding.evidence.map((e) => e.sourceField));
     const rawIds = finding.evidence
       .filter((e) => e.sourceField !== "url")
-      .map((e) => e.raw);
+      .map((e) => reportId(e.raw));
     const transforms = dedupStrings(
       finding.evidence.flatMap((e) => (e.transform ? [e.transform] : []))
     );
@@ -109,7 +109,7 @@ export function buildCsvReport(audit: AuditResult): string {
     lines.push(
       formatCsvRow([
         "relation",
-        finding.reviewId,
+        reportId(finding.reviewId),
         String(finding.productIndex),
         finding.status,
         finding.severity,
@@ -117,7 +117,7 @@ export function buildCsvReport(audit: AuditResult): string {
         JSON.stringify(sourceFields),
         JSON.stringify(rawIds),
         JSON.stringify(transforms),
-        JSON.stringify(finding.candidateOfferIds),
+        JSON.stringify(finding.candidateOfferIds.map(reportId)),
         getNextStepForFinding(finding),
       ])
     );
@@ -137,9 +137,9 @@ export function buildCsvReport(audit: AuditResult): string {
         "info",
         JSON.stringify(reasonCodes),
         JSON.stringify(["offerId"]),
-        JSON.stringify([entry.offerId]),
+        JSON.stringify([reportId(entry.offerId)]),
         "[]",
-        JSON.stringify([entry.offerId]),
+        JSON.stringify([reportId(entry.offerId)]),
         "Inspect uncovered product Offer ID and match candidates in product_reviews.",
       ])
     );
@@ -149,7 +149,7 @@ export function buildCsvReport(audit: AuditResult): string {
     lines.push(
       formatCsvRow([
         "input_error",
-        issue.location?.reviewId ?? "",
+        reportId(issue.location?.reviewId ?? ""),
         issue.location?.productIndex !== undefined
           ? String(issue.location.productIndex)
           : "",
@@ -169,17 +169,12 @@ export function buildCsvReport(audit: AuditResult): string {
 }
 
 export function buildTextSummary(
-  audit: AuditResult,
-  options?: TextSummaryOptions
+  audit: AuditResult
 ): string {
   const { summary, issues, findings } = audit;
   const coverageRate = calculateCoverageRate(summary, issues);
 
   const lines: string[] = ["Review Feed Inspector — Summary"];
-  if (options?.feedLabel) {
-    lines.push(`Feed label: ${options.feedLabel}`);
-  }
-
   lines.push(
     `Counts: ${summary.products} products, ${summary.reviews} reviews, ${summary.relations} relations, ${summary.offerReferences} offer references`
   );

@@ -675,3 +675,57 @@ describe("auditFeeds — QA-10 INPUT_ERROR, scope checks & zero denominator", ()
     expect(calculateCoverageRate(zeroProductsAudit.summary, zeroProductsAudit.issues)).toBeNull();
   });
 });
+
+describe("release review: identifiers and structural guards", () => {
+  const pair = [
+    { offerId: "A", gtins: ["036000291452"] },
+    { offerId: "B", gtins: ["4006381333931"] },
+  ];
+  function review(offerIds: string[], gtins: string[] = []): Review {
+    return { reviewId: "R", relations: [{
+      reviewId: "R", productIndex: 0, offerIds, gtins,
+      brands: [], mpns: [], skus: [], itemGroupIds: [],
+    }] };
+  }
+
+  it("accepts two GTINs supported by the two explicit offers", () => {
+    expect(runSimpleAudit(pair, [review(["A","B"], pair.flatMap(p => p.gtins))])
+      .findings[0]?.status).toBe("EXACT_OFFER_ID");
+  });
+  it("checks folded collisions even for a raw hit", () => {
+    expect(runSimpleAudit([...pair,{ offerId:" A ", gtins:[] }], [review(["A"])])
+      .findings[0]?.status).toBe("AMBIGUOUS");
+  });
+  it("preserves arbitrary string keys in candidate details", () => {
+    const id = "__proto__";
+    expect(runSimpleAudit([{offerId:id,gtins:[]}], [review([id])])
+      .candidateProducts[id]?.offerId).toBe(id);
+  });
+  it.each(['<feed xmlns="urn:wrong">','<feed><version>2.5</version>'])("rejects %s", start => {
+    const xml = readFileSync(fixturePath("reviews.xml"), "utf8").replace("<feed>", start);
+    expect(parseReviewFeed(xml).issues.some(i => i.severity === "error")).toBe(true);
+  });
+  it("allows schema ASIN metadata without using it for matching", () => {
+    const xml = readFileSync(fixturePath("reviews.xml"), "utf8")
+      .replace("<offer_ids>", "<asins><asin>B000000001</asin></asins><offer_ids>");
+    expect(parseReviewFeed(xml).rowErrors).toHaveLength(0);
+  });
+});
+
+it("rejects excessive fan-out instead of dropping candidates", () => {
+  const products = Array.from({length:1000}, (_,i)=>({offerId:String(i),gtins:[],itemGroupId:"group"}));
+  const relations = Array.from({length:251}, (_,productIndex)=>({
+    productIndex,reviewId:"R",offerIds:[],gtins:[],brands:[],mpns:[],skus:[],itemGroupIds:["group"]
+  }));
+  expect(() => runSimpleAudit(products,[{reviewId:"R",relations}])).toThrow("CANDIDATE_LIMIT_EXCEEDED");
+});
+
+it("blocks multiple primary IDs on one product", () => {
+  const xml = readFileSync(fixturePath("products.xml"), "utf8").replace("</g:id>", "</g:id><g:id>other</g:id>");
+  expect(parseProductFeed(xml).issues.some(i => i.severity === "error")).toBe(true);
+});
+
+it("does not silently discard an empty offer reference alongside a valid one", () => {
+  const xml = readFileSync(fixturePath("reviews.xml"), "utf8").replace("</offer_ids>", "<offer_id/></offer_ids>");
+  expect(parseReviewFeed(xml).rowErrors[0]?.code).toBe("MISSING_REQUIRED_FIELD");
+});

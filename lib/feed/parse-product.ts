@@ -299,9 +299,11 @@ function parseProductXml(text: string): ParseProductResult {
     if (stack.length === 3 && currentItem !== null) {
       if (closed.uri === GOOGLE_BASE_NS) {
         if (closed.local === "id") {
-          if (currentItem.rawId === undefined) {
-            currentItem.rawId = closed.text;
+          if (currentItem.rawId !== undefined) {
+            abortWith(makeIssue("INVALID_XML", "An item contains multiple product IDs.",
+              "Use exactly one g:id per item.", {line: currentItem.line, column: currentItem.column, field: "id"}));
           }
+          currentItem.rawId = closed.text;
         } else if (closed.local === "gtin") {
           const trimmed = closed.text.trim();
           if (trimmed.length > 0) {

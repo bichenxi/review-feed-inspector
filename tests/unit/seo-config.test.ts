@@ -94,3 +94,8 @@ describe("buildHeadersContent", () => {
     expect(headers).toContain("Content-Security-Policy: default-src 'self'");
   });
 });
+
+it("fails closed when production variables leak to a Pages preview branch", () => {
+  expect(getSiteConfig({ CF_PAGES_BRANCH: "feat/test", NEXT_PUBLIC_SITE_MODE: "production",
+    NEXT_PUBLIC_SITE_ORIGIN: "https://inspector.example.com" }).indexable).toBe(false);
+});

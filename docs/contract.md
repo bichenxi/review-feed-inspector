@@ -46,3 +46,9 @@
 - 基准输入 [expected.json](../fixtures/synthetic/expected.json) 的两个商品、三条评论对应三个关联、一个引用，直接覆盖 MUG-001。R-002 为一星，必须保留两个变体候选。R-003 只能给人工候选。
 - CSV 为诊断报告。建议列 record_type、review_id、product_index、status、severity、reason_codes、source_fields、raw_ids、transforms、candidate_offer_ids、next_step。一个 relation 一行，列表用 JSON 数组并正确 CSV 转义。未覆盖商品和输入错误用独立 record_type，按类型分别核对。全量导出不受筛选影响。摘要仅含数量、原因和动作。
 - 全字段按文本安全转义，双引号加倍、含换行正确包裹。首字符 = + - @ Tab CR LF 及前置空白后的危险前缀加单引号保护，前导零与超长数字亦保护。明确提示导出有文本保护，单纯 CSV 引号不能防公式。不得输出姓名、邮箱、正文、文件名或含敏感参数的 URL。仅用户点击时保存，回收 Blob URL。文件和分析结果不得进入网络、日志、URL、缓存、localStorage、IndexedDB 或遥测。
+
+## 发布审查补充
+
+- 直接命中仍检查空格折叠碰撞。多个有效 GTIN 各自落在明确列举的多个 Offer ID 内时可兼容，越界则冲突。ASIN 允许出现但不参与判断。重复主键字段、错误命名空间、空 Offer 引用不能静默通过。
+- 每次对账最多 250,000 条证据到商品的链接（每个字段单独计），单商品 URL 最多 64 个非空路径段。超限中止整次对比并提示拆分，防止大组重复展开耗尽内存。详情展示前 50 个候选，完整 ID 见 CSV。
+- 范围确认包含相同 feed label。复制摘要排除自由文本标签与 ID。CSV 对邮箱形态标识脱敏，原始输入不改写。

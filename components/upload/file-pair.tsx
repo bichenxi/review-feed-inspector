@@ -846,7 +846,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
               Confirm snapshot scope before comparing
             </h3>
             <p className="text-xs text-muted">
-              Both snapshots must come from the same merchant account, target market, and language. Replacing either file resets this confirmation.
+              Both snapshots must come from the same merchant account, target market, feed label, and language. Replacing either file resets this confirmation.
             </p>
             <div className="flex flex-wrap gap-x-6 gap-y-2.5 text-sm">
               <label className="flex items-center gap-2">
@@ -867,7 +867,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
                     setScope((prev) => ({ ...prev, sameMarket: event.target.checked }))
                   }
                 />
-                Same market
+                Same market and feed label
               </label>
               <label className="flex items-center gap-2">
                 <input

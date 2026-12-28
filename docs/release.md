@@ -1,13 +1,15 @@
 # 预览、上线与实验
 
+部署步骤与命令以 [部署手册](deployment.md) 为准。
+
 ## 现在
 
-仓库只配置静态导出与 GitHub Actions 检查。预览强制 noindex，robots 禁抓，未写死域名、canonical 或 sitemap。public/_headers 给 Pages 静态资源设置安全头、禁止嵌入和第三方连接。Playwright 本地服务器读取全局响应头做预检，真实 Pages 行为仍需线上确认。当前没有应用埋点。Git push 不代表已经配置 Pages 或已上线。
+仓库只配置静态导出与 GitHub Actions 检查。预览强制 noindex，robots 禁抓，未写死域名、canonical 或 sitemap。postbuild 生成 out/_headers，给 Pages 静态资源设置安全头、禁止嵌入和第三方连接。Playwright 本地服务器读取全局响应头做预检，真实 Pages 行为仍需线上确认。当前没有应用埋点。Git push 不代表已经配置 Pages 或已上线。
 
 ## 获得部署授权后
 
 1. 只使用 [Next.js 静态导出](https://nextjs.org/docs/app/guides/static-exports) 与 [Cloudflare Pages Git 集成](https://developers.cloudflare.com/pages/framework-guides/nextjs/deploy-a-static-nextjs-site/)。连接 bichenxi/review-feed-inspector，根目录仓库根，生产分支 main，Node 版本与 .nvmrc 一致，按 package-lock.json 装依赖，构建 npm run build，输出 out。预览用其他分支。无 SSR、Functions、数据库或并行部署脚本。先确认自动构建和预览行为，不能把独立的 Actions 通过当作 Pages 部署门禁。
-2. 生产主机需单独确认。M4 增加显式生产开关与允许的 HTTPS origin，缺失、PR、预览和测试始终禁止索引。同步处理 layout 元数据、robots.ts 和 _headers，不能只移除其中一项。canonical 与 sitemap 仅含确认的主机和实际最终路径（统一尾斜杠）。检查 pages.dev 及分支别名不会被当作生产站。不要把预览 URL 提交给搜索引擎。
+2. 生产主机需单独确认。使用显式生产开关与经确认的 HTTPS origin，缺失、PR、预览和测试始终禁止索引。同步处理 layout 元数据、robots.ts 和 _headers，不能只移除其中一项。canonical 与 sitemap 仅含确认的主机和实际最终路径（统一尾斜杠）。检查 pages.dev 及分支别名不会被当作生产站。不要把预览 URL 提交给搜索引擎。
 3. 在 Pages 实际响应中核验 CSP、Worker 加载、超限拒绝和隐私声明。若已有 Cloudflare 自动统计，核查实际注入与 CSP 的兼容性、来源和隐私，未经批准不放宽策略或改根域。没有真实主机监控证据不可声称已统计。
 4. 对下表每页核验 200、title、description、唯一 H1、canonical、内链，robots.txt 和 sitemap.xml 为 200，随机不存在路径为 404。跑 QA-16 及线上合成主流程并记录 SHA。若回归，在获准的部署范围内回退上一正常版本，复测。GSC 需要单独授权，仅操作本子域 URL prefix。
 
