@@ -1,0 +1,85 @@
+name: RFI production QA-16 (read-only)
+on:
+  push:
+    branches: ["qa/pages-preview-d9fec33"]
+permissions:
+  contents: read
+jobs:
+  live-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-site.mjs --live https://rfi.xianguangai.com
+      - name: Test production desktop and mobile viewports with synthetic data only
+        run: |
+          node --input-type=module <<'JS'
+          import { chromium } from "playwright";
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import Papa from "papaparse";
+          const origin = "https://rfi.xianguangai.com";
+          const truth = JSON.parse(readFileSync("fixtures/synthetic/expected.json", "utf8"));
+          const browser = await chromium.launch();
+          try {
+            for (const width of [375, 1280]) {
+              const context = await browser.newContext({ viewport: {width,height:900}, acceptDownloads: true });
+              const page = await context.newPage();
+              const requests = [], errors = [], workers = [];
+              page.on("pageerror", e => errors.push(e.message));
+              page.on("console", m => { if (m.type() === "error" || m.type() === "warning") console.log("browser console", m.text()); });
+              page.on("worker", w => workers.push(w.url()));
+              context.on("request", req => requests.push({url:req.url(),method:req.method(),body:req.postData()}));
+              const response = await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 25000 });
+              assert.equal(response.status(), 200);
+              const before = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+              assert.equal(before, true);
+              for (const mode of ["sample","csv","xml"]) {
+                if (mode === "sample") await page.getByRole("button",{name:"Try sample files"}).click();
+                else {
+                  await page.locator('input[aria-label="Product feed"]').setInputFiles("fixtures/synthetic/products."+mode);
+                  await page.locator('input[aria-label="Product reviews XML"]').setInputFiles("fixtures/synthetic/reviews.xml");
+                }
+                for (const name of ["Same merchant","Same market and feed label","Same language"]) await page.getByRole("checkbox",{name,exact:true}).check();
+                await page.getByRole("button",{name:"Run comparison"}).click({timeout:15000});
+                const result = page.getByRole("region",{name:"Audit results"});
+                await result.waitFor({state:"visible",timeout:15000});
+                assert.match(await result.innerText(),/50%/);
+                for (const status of ["EXACT_OFFER_ID","AMBIGUOUS","BRAND_MPN_CANDIDATE"]) assert.match(await result.innerText(),new RegExp(status));
+                assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+                await page.getByRole("tab",{name:"Ambiguous & Conflicts (1)"}).click();
+                assert.match(await result.innerText(),/R-002/);
+                const downloadPromise=page.waitForEvent("download");await page.getByRole("button",{name:"Download CSV"}).click();
+                const download=await downloadPromise;
+                assert.equal(download.suggestedFilename(),"review-feed-audit.csv");
+                const text=readFileSync(await download.path(),"utf8");
+                const csv=Papa.parse(text,{header:true,dynamicTyping:false,skipEmptyLines:true});
+                assert.deepEqual(csv.errors,[]);
+                assert.deepEqual(csv.data.filter(r=>r.record_type==="relation").map(r=>[r.review_id,r.status]),truth.findings.map(f=>[f.reviewId,f.status]));
+                assert.deepEqual(csv.data.filter(r=>r.record_type==="uncovered_product").map(r=>JSON.parse(r.raw_ids)),[["MUG-002"]]);
+                assert(!/Fixture reviewer|Synthetic comment|products\.(csv|xml)|reviews\.xml/.test(text));
+                await page.getByRole("button",{name:"Back to files"}).click();
+                await page.getByRole("button",{name:"Reset all"}).click();
+                console.log("PASS",width,mode,"3 relation records, 1 uncovered, no overflow, true download");
+              }
+              const storage=await page.evaluate(async()=>({local:localStorage.length,session:sessionStorage.length,idb:(await indexedDB.databases()).length}));
+              assert.deepEqual(storage,{local:0,session:0,idb:0});
+              const sensitive=requests.filter(r=>r.body||/MUG-00|R-00|Fixture|Synthetic|products\.(csv|xml)|reviews\.xml/.test(r.url));
+              assert.deepEqual(sensitive,[]);
+              assert.deepEqual(errors,[]);
+              assert(workers.length>0);
+              console.log("PRIVACY",width,"storage",JSON.stringify(storage),"workers",workers.length,"external request count",requests.filter(r=>new URL(r.url).origin!==origin).length,"requests",requests.length);
+              await context.close();
+            }
+          } finally { await browser.close(); }
+          JS
