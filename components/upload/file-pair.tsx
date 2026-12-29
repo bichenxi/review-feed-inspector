@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { canMeasure, createTracker, metricSource } from "@/lib/metrics";
 import AuditResults, { type ResultsTab } from "@/components/results/audit-results";
 import type {
   AuditSummary,
@@ -136,6 +137,12 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
   const [query, setQuery] = useState<AuditQuery>(DEFAULT_QUERY);
   const [isQuerying, setIsQuerying] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [metricsEnabled,setMetricsEnabled]=useState(false);
+  const [tracker]=useState(()=>createTracker());
+  const metricsAllowed=ready && canMeasure();
+  const metricChoice=metricsAllowed ? (
+    <label className="mt-4 flex items-start gap-2 text-sm text-muted"><input type="checkbox" checked={metricsEnabled} onChange={event=>{const on=event.target.checked && canMeasure();tracker.setEnabled(on);setMetricsEnabled(on)}} className="mt-1" /><span>Share anonymous feature-use counts (optional). Off by default. No files, filenames, IDs, or error details.</span></label>
+  ) : null;
 
   const workers = useRef<{
     product?: Worker;
@@ -174,6 +181,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
   }, []);
 
   function invalidateAudit() {
+    tracker.invalidateRun();
     workers.current.audit?.terminate();
     delete workers.current.audit;
     requestIds.current.audit += 1;
@@ -193,6 +201,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
   }
 
   function clearSlot(slot: FeedSlot, restoreFocus = false) {
+    tracker.clearInput();
     clearSlotWorker(slot);
     delete parsedRef.current[slot];
     invalidateAudit();
@@ -204,6 +213,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
   }
 
   function resetAll() {
+    tracker.clearInput();
     clearSlotWorker("product");
     clearSlotWorker("reviews");
     delete parsedRef.current.product;
@@ -366,6 +376,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
     if (demo) {
       resetAll();
     }
+    tracker.beginInput(metricSource(false));
     prepareFile(slot, file.slice(), "local");
   }
 
@@ -373,6 +384,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
     if (!ready) return;
     resetAll();
     setDemo(true);
+    tracker.beginInput(metricSource(true));
     prepareFile("product", new Blob([samples.product]), "sample");
     prepareFile("reviews", new Blob([samples.reviews]), "sample");
   }
@@ -382,6 +394,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
     pair.reviews?.result?.ok &&
       !pair.reviews.result.summary.readOnlyWarning
   );
+  useEffect(()=>{if(productReady && reviewsReady)tracker.inputReady()},[productReady,reviewsReady,tracker]);
   const scopeConfirmed =
     scope.sameMerchant &&
     scope.sameMarket &&
@@ -407,6 +420,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
 
     setAuditStatus("running");
     setAuditErrorIssues([]);
+    const metricRun=tracker.beginRun(metricSource(demo));
 
     try {
       const worker = new Worker(
@@ -418,6 +432,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
         if (workers.current.audit !== worker || requestIds.current.audit !== reqId) {
           return;
         }
+        tracker.outcome(metricRun,"audit_rejected");
         setAuditStatus("error");
         setAuditErrorIssues([
           {
@@ -443,6 +458,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
           link.click();
           link.remove();
           URL.revokeObjectURL(url);
+          tracker.outcome(metricRun,"report_download");
           return;
         }
 
@@ -450,6 +466,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
 
         if (data.type === "result") {
           if (!data.ok || !data.summary || !data.page) {
+            tracker.outcome(metricRun,"audit_rejected");
             setAuditStatus("error");
             setAuditErrorIssues(data.issues);
             return;
@@ -478,6 +495,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
             },
             textSummary: data.textSummary ?? "",
           });
+          tracker.outcome(metricRun,"audit_complete");
           setView("results");
           return;
         }
@@ -516,6 +534,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
       };
       worker.postMessage(msg);
     } catch {
+      tracker.outcome(metricRun,"audit_rejected");
       setAuditStatus("error");
       setAuditErrorIssues([
         {
@@ -529,6 +548,7 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
   }
 
   function cancelAuditRun() {
+    tracker.invalidateRun();
     workers.current.audit?.terminate();
     delete workers.current.audit;
     requestIds.current.audit += 1;
@@ -596,6 +616,8 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
 
   if (view === "results" && auditData) {
     return (
+      <>
+      {metricChoice}
       <AuditResults
         summary={auditData.summary}
         page={auditData.page}
@@ -616,11 +638,13 @@ export default function FilePair({ samples }: { samples: Record<FeedSlot, string
         onBackToFiles={handleBackToFiles}
         onResetAll={resetAll}
       />
+      </>
     );
   }
 
   return (
     <section aria-label="File checks" className="mt-9">
+      {metricChoice}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">
           {demo ? "Sample files" : "Your files"}

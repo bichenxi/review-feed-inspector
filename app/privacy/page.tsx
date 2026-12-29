@@ -19,7 +19,7 @@ export default function Privacy() {
         <p>
           All file reading, parsing, indexing, and identifier comparison run inside dedicated Web
           Workers in your browser. The tool never uploads your product or review feeds to a server,
-          never executes API routes or server actions, never fetches URLs found inside your files,
+          never uses a server to parse or compare feeds, never fetches URLs found inside your files,
           and never modifies your original files.
         </p>
         <p>
@@ -66,8 +66,7 @@ export default function Privacy() {
           Built-in sample feeds are synthetic and isolated from local file state.
         </p>
         <p>
-          This site includes zero application analytics, tracking scripts, or third-party tags.
-          Your browser requests static HTML, CSS, and JavaScript assets from the hosting provider,
+          Optional anonymous feature-use counts are off by default and disabled when your browser signals Global Privacy Control. If you opt in, fixed action and source categories (your files, sample, or test) may be sent to a same-site endpoint and counted daily in our shared anonymous statistics database. No raw errors, file data, names, identifiers, URLs, account information, or cookies are sent. Consent stays only in page memory; turning it off or reloading stops future requests. Download events mean a local download was requested, not that the file was saved. No third-party tracking tags are introduced by this feature. Your browser requests static HTML, CSS, and JavaScript assets from the hosting provider,
           which may retain standard HTTP access logs according to its infrastructure configuration.
         </p>
       </section>

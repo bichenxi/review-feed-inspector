@@ -277,3 +277,44 @@ test.describe("M3 full audit flow, CSV round-trip, privacy & accessibility", () 
     await expect(productRegion.getByRole("status")).toContainText("RSS 2.0");
   });
 });
+
+test("production-shaped opt-in reports only sample metadata and actual download",async({page,baseURL})=>{
+  const host="https://rfi.xianguangai.com",events:unknown[]=[];
+  await page.route(host+"/**",async route=>{
+    const req=route.request();
+    if(new URL(req.url()).pathname==="/api/metrics"){
+      expect(req.method()).toBe("POST");
+      expect(req.headers().cookie).toBeUndefined();
+      expect(req.headers().referer).toBeUndefined();
+      events.push(req.postDataJSON());
+      await route.fulfill({status:204});
+    }else{
+      const response=await route.fetch({url:new URL(req.url().slice(host.length),baseURL!).href});
+      await route.fulfill({response});
+    }
+  });
+  await page.goto(host+"/");
+  const consent=page.getByLabel(/Share anonymous feature-use counts/i);
+  await expect(consent).toBeVisible();await expect(consent).not.toBeChecked();
+  await page.getByRole("button",{name:"Try sample files"}).click();
+  await confirmScope(page);
+  await expect(page.getByRole("button",{name:"Run comparison"})).toBeEnabled();
+  expect(events).toHaveLength(0);
+  await page.getByRole("button",{name:"Reset all"}).click();
+  await consent.check();
+  await page.getByRole("button",{name:"Try sample files"}).click();
+  await confirmScope(page);
+  await page.getByRole("button",{name:"Run comparison"}).click();
+  await expect(page.getByRole("region",{name:/Audit results/i})).toBeVisible();
+  const download=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download CSV"}).click();
+  const file=await download;expect(file.suggestedFilename()).toBe("review-feed-audit.csv");
+  await expect.poll(()=>events.length).toBe(5);
+  expect(events).toEqual(expect.arrayContaining(["tool_open","input_ready","audit_start","audit_complete","report_download"].map(event=>({source:"demo",event}))));
+  expect(JSON.stringify(events)).not.toMatch(/MUG-|R-001|filename|merchant/i);
+  await consent.uncheck();
+  await page.getByRole("button",{name:"Back to files"}).click();
+  await page.getByRole("button",{name:"Run comparison"}).click();
+  await expect(page.getByRole("region",{name:/Audit results/i})).toBeVisible();
+  expect(events).toHaveLength(5);
+});
