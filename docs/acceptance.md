@@ -96,3 +96,6 @@ M4 完成后，`PW_CHANNEL=chrome npm run check` 全项通过（`eslint` 0 warni
 以 492b846 为初审起点。新增 11 个单元用例，并将复制摘要的浏览器断言改为验证数量且排除 ID。macOS arm64、Node 24.4.0、本机 Chrome 下最终 npm run check 通过，119 项单测和 24 项浏览器测试通过，合成 2.5 XSD 通过。10k/20k Node 基准冷 XML 422.52 ms、热 XML 388.12 ms、热 CSV 272.43 ms。浏览器仅验证双视口和分页，不能据此承诺手机端耗时。
 
 生产模式使用保留域名离线验证 5 页、索引配置与 404 产物及 10 项主流程。另模拟 CF_PAGES_BRANCH=feat/test 误带生产变量，仍禁索引。CI 对最终提交重复检查生产和预览。线上 QA-16 未执行，按 [部署手册](deployment.md) 补证。
+
+### Optional BGM behavior metrics (feature PR only)
+Scope is metadata-only exception pending owner approval; no production or QA-16 completion claimed. Test `tests/unit/metrics.test.ts` validates strict endpoint/consent/source separation and failures; browser fixture `tests/e2e/audit-flow.spec.ts` uses intercepted production-shaped URLs backed by local assets, exercises real sample audit/download and proves default-off/withdrawal/no raw metadata. Existing default-off zero-network and persistence assertions remain unchanged. Production binding and exact deployed version require separate authorization and live validation; no CSP relaxation.
